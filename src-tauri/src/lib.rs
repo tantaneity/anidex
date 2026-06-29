@@ -35,6 +35,7 @@ pub fn run() {
             commands::set_watch_status,
             commands::set_watched_episodes,
             commands::delete_anime,
+            commands::reset_links,
             commands::search_jikan,
             commands::add_from_jikan,
             commands::link_anime,

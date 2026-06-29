@@ -5,9 +5,10 @@ import type { Anime } from "../types";
 interface StatsViewProps {
   anime: Anime[];
   onImport: () => void;
+  onRelink: () => void;
 }
 
-export function StatsView({ anime, onImport }: StatsViewProps) {
+export function StatsView({ anime, onImport, onRelink }: StatsViewProps) {
   const stats = useMemo(() => {
     const rated = anime.filter((item) => item.myRating != null);
     const linked = anime.filter((item) => item.malId != null);
@@ -52,9 +53,18 @@ export function StatsView({ anime, onImport }: StatsViewProps) {
       </div>
 
       <h3 className="stats__sub">Data</h3>
-      <button className="manual-btn" onClick={onImport}>
-        Import from Excel
-      </button>
+      <div className="stats__actions">
+        <button className="manual-btn" onClick={onImport}>
+          Import from Excel
+        </button>
+        <button className="manual-btn" onClick={onRelink}>
+          Re-link all posters
+        </button>
+      </div>
+      <p className="hint">
+        Re-link clears every MAL link and matches again (titles are translated first). Use it after
+        wrong matches. Manual links are redone too.
+      </p>
     </div>
   );
 }

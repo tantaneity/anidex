@@ -8,6 +8,7 @@ use crate::error::AppResult;
 use crate::models::MalLink;
 
 const BASE_URL: &str = "https://api.jikan.moe/v4";
+const TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
 const MIN_REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
 const DEFAULT_SEARCH_LIMIT: u8 = 10;
 
@@ -112,6 +113,10 @@ impl From<JikanAnimeNode> for JikanSearchResult {
     }
 }
 
+fn contains_cyrillic(text: &str) -> bool {
+    text.chars().any(|character| matches!(character, '\u{0400}'..='\u{04FF}'))
+}
+
 pub struct JikanClient {
     http: reqwest::Client,
     last_request: Mutex<Option<Instant>>,
@@ -152,6 +157,45 @@ impl JikanClient {
             .json::<JikanListResponse>()
             .await?;
         Ok(response.data.into_iter().map(Into::into).collect())
+    }
+
+    async fn translate_ru_en(&self, text: &str) -> AppResult<String> {
+        let body = self
+            .http
+            .get(TRANSLATE_URL)
+            .query(&[
+                ("client", "gtx"),
+                ("sl", "ru"),
+                ("tl", "en"),
+                ("dt", "t"),
+                ("q", text),
+            ])
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<serde_json::Value>()
+            .await?;
+
+        let translated = body
+            .get(0)
+            .and_then(|value| value.as_array())
+            .map(|segments| {
+                segments
+                    .iter()
+                    .filter_map(|segment| segment.get(0).and_then(|chunk| chunk.as_str()))
+                    .collect::<String>()
+            })
+            .unwrap_or_default();
+        Ok(translated)
+    }
+
+    pub async fn match_title(&self, russian_title: &str) -> AppResult<Option<JikanSearchResult>> {
+        let english = self.translate_ru_en(russian_title).await?;
+        let query = english.trim();
+        if query.is_empty() || contains_cyrillic(query) {
+            return Ok(None);
+        }
+        self.top_match(query).await
     }
 
     pub async fn top_match(&self, query: &str) -> AppResult<Option<JikanSearchResult>> {

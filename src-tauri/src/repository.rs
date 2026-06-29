@@ -56,6 +56,17 @@ impl AnimeRepository {
         Ok(())
     }
 
+    pub fn reset_links(connection: &Connection) -> AppResult<()> {
+        connection.execute(
+            "UPDATE anime SET
+                mal_id = NULL, mal_title = NULL, poster_url = NULL, global_rating = NULL,
+                genres = NULL, year = NULL, media_type = NULL, synopsis = NULL,
+                link_attempted = 0",
+            [],
+        )?;
+        Ok(())
+    }
+
     pub fn get(connection: &Connection, id: i64) -> AppResult<Anime> {
         let sql = format!("SELECT {ANIME_COLUMNS} FROM anime WHERE id = ?1");
         connection

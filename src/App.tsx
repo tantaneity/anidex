@@ -49,6 +49,12 @@ export default function App() {
     void refresh().then(() => runAutoLink());
   }, [refresh, runAutoLink]);
 
+  const handleRelink = useCallback(async () => {
+    await api.resetLinks();
+    await refresh();
+    void runAutoLink();
+  }, [refresh, runAutoLink]);
+
   const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
   const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
 
@@ -70,7 +76,9 @@ export default function App() {
         )}
         {!loading && view === "tier" && <TierList anime={anime} onOpen={setSelected} />}
         {!loading && view === "openings" && <OpeningsView />}
-        {!loading && view === "stats" && <StatsView anime={anime} onImport={() => setImporting(true)} />}
+        {!loading && view === "stats" && (
+          <StatsView anime={anime} onImport={() => setImporting(true)} onRelink={handleRelink} />
+        )}
       </main>
 
       {selected && <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />}

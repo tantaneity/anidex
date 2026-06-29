@@ -33,6 +33,8 @@ export const api = {
 
   deleteAnime: (id: number) => invoke<void>("delete_anime", { id }),
 
+  resetLinks: () => invoke<void>("reset_links"),
+
   searchJikan: (query: string) =>
     invoke<JikanSearchResult[]>("search_jikan", { query }),
 

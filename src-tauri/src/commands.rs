@@ -69,6 +69,11 @@ pub fn delete_anime(database: State<Database>, id: i64) -> AppResult<()> {
 }
 
 #[tauri::command]
+pub fn reset_links(database: State<Database>) -> AppResult<()> {
+    database.with_connection(AnimeRepository::reset_links)
+}
+
+#[tauri::command]
 pub async fn search_jikan(
     jikan: State<'_, JikanClient>,
     query: String,
@@ -139,7 +144,7 @@ pub async fn auto_link_all(
 
     for (index, anime) in pending.into_iter().enumerate() {
         let mut updated = None;
-        match jikan.top_match(&anime.title_ru).await {
+        match jikan.match_title(&anime.title_ru).await {
             Ok(Some(result)) => {
                 let link = result.into_link();
                 updated = Some(database.with_connection(|connection| {

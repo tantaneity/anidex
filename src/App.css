@@ -1271,6 +1271,12 @@ button {
   margin: 26px 0 12px;
 }
 
+.stats__actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
 .stat-bars {
   display: flex;
   flex-direction: column;
