@@ -1,0 +1,52 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
+import type {
+  Anime,
+  AnimeExtras,
+  ImportSummary,
+  JikanSearchResult,
+  LinkProgress,
+  WatchlistEntry,
+} from "./types";
+
+const LINK_PROGRESS_EVENT = "link-progress";
+
+export const api = {
+  listAnime: () => invoke<Anime[]>("list_anime"),
+
+  getAnime: (id: number) => invoke<Anime>("get_anime", { id }),
+
+  getExtras: (title: string) => invoke<AnimeExtras>("get_extras", { title }),
+
+  listWatchlist: () => invoke<WatchlistEntry[]>("list_watchlist"),
+
+  setMyRating: (id: number, rating: number | null) =>
+    invoke<void>("set_my_rating", { id, rating }),
+
+  deleteAnime: (id: number) => invoke<void>("delete_anime", { id }),
+
+  searchJikan: (query: string) =>
+    invoke<JikanSearchResult[]>("search_jikan", { query }),
+
+  addFromJikan: (malId: number) => invoke<Anime>("add_from_jikan", { malId }),
+
+  linkAnime: (id: number, malId: number) =>
+    invoke<Anime>("link_anime", { id, malId }),
+
+  importXlsx: (path: string) => invoke<ImportSummary>("import_xlsx", { path }),
+
+  autoLinkAll: () => invoke<number>("auto_link_all"),
+
+  onLinkProgress: (handler: (progress: LinkProgress) => void): Promise<UnlistenFn> =>
+    listen<LinkProgress>(LINK_PROGRESS_EVENT, (event) => handler(event.payload)),
+};
+
+export async function pickSpreadsheet(): Promise<string | null> {
+  const selection = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: "Excel", extensions: ["xlsx", "xls"] }],
+  });
+  return typeof selection === "string" ? selection : null;
+}
