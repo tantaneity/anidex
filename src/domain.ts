@@ -1,4 +1,27 @@
-import type { Anime, WatchStatus } from "./types";
+import type { Anime, SearchLang, WatchStatus } from "./types";
+
+const CYRILLIC = /[Ѐ-ӿ]/;
+
+export const SEARCH_LANGS: { value: SearchLang; label: string }[] = [
+  { value: "auto", label: "Auto-detect" },
+  { value: "en", label: "English / romaji" },
+  { value: "ru", label: "Russian" },
+  { value: "ja", label: "Japanese" },
+];
+
+export function sourceLangFor(setting: SearchLang, query: string): string | undefined {
+  switch (setting) {
+    case "en":
+      return undefined;
+    case "ru":
+      return "ru";
+    case "ja":
+      return "ja";
+    case "auto":
+    default:
+      return CYRILLIC.test(query) ? "ru" : undefined;
+  }
+}
 
 export interface WatchMeta {
   key: WatchStatus;

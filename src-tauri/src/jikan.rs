@@ -159,13 +159,13 @@ impl JikanClient {
         Ok(response.data.into_iter().map(Into::into).collect())
     }
 
-    async fn translate_ru_en(&self, text: &str) -> AppResult<String> {
+    async fn translate(&self, text: &str, source: &str) -> AppResult<String> {
         let body = self
             .http
             .get(TRANSLATE_URL)
             .query(&[
                 ("client", "gtx"),
-                ("sl", "ru"),
+                ("sl", source),
                 ("tl", "en"),
                 ("dt", "t"),
                 ("q", text),
@@ -190,12 +190,32 @@ impl JikanClient {
     }
 
     pub async fn match_title(&self, russian_title: &str) -> AppResult<Option<JikanSearchResult>> {
-        let english = self.translate_ru_en(russian_title).await?;
+        let english = self.translate(russian_title, "ru").await?;
         let query = english.trim();
         if query.is_empty() || contains_cyrillic(query) {
             return Ok(None);
         }
         self.top_match(query).await
+    }
+
+    pub async fn search_translated(
+        &self,
+        query: &str,
+        source: Option<&str>,
+    ) -> AppResult<Vec<JikanSearchResult>> {
+        let effective = match source {
+            Some(language) => {
+                let translated = self.translate(query, language).await?;
+                let translated = translated.trim();
+                if translated.is_empty() || contains_cyrillic(translated) {
+                    query.to_string()
+                } else {
+                    translated.to_string()
+                }
+            }
+            None => query.to_string(),
+        };
+        self.search(&effective).await
     }
 
     pub async fn top_match(&self, query: &str) -> AppResult<Option<JikanSearchResult>> {

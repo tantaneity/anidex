@@ -11,6 +11,9 @@ import { OpeningsView } from "./components/OpeningsView";
 import { StatsView } from "./components/StatsView";
 import { AddModal } from "./components/AddModal";
 import { ImportModal } from "./components/ImportModal";
+import { Settings } from "./components/Settings";
+import { ContextMenu } from "./components/ContextMenu";
+import type { MenuItem } from "./components/ContextMenu";
 import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
 import type { Anime, LinkProgress } from "./types";
 
@@ -22,6 +25,7 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [linking, setLinking] = useState<LinkProgress | null>(null);
+  const [menu, setMenu] = useState<{ anime: Anime; x: number; y: number } | null>(null);
   const linkingRef = useRef(false);
 
   const runAutoLink = useCallback(async () => {
@@ -55,6 +59,42 @@ export default function App() {
     void runAutoLink();
   }, [refresh, runAutoLink]);
 
+  const handleAddOpen = useCallback(
+    (created: Anime) => {
+      void refresh();
+      setSelected(created);
+    },
+    [refresh],
+  );
+
+  const openMenu = useCallback((event: React.MouseEvent, target: Anime) => {
+    event.preventDefault();
+    setMenu({ anime: target, x: event.clientX, y: event.clientY });
+  }, []);
+
+  const menuItems = useCallback(
+    (target: Anime): MenuItem[] => [
+      { label: "Open", onClick: () => setSelected(target) },
+      { label: "", onClick: () => {}, divider: true },
+      ...WATCH_STATUSES.map((meta) => ({
+        label: `${target.watchStatus === meta.key ? "● " : ""}${meta.label}`,
+        onClick: () => {
+          void api.setWatchStatus(target.id, meta.key);
+          patchAnime({ ...target, watchStatus: meta.key });
+        },
+      })),
+      { label: "", onClick: () => {}, divider: true },
+      {
+        label: "Delete",
+        danger: true,
+        onClick: () => {
+          void api.deleteAnime(target.id).then(refresh);
+        },
+      },
+    ],
+    [patchAnime, refresh],
+  );
+
   const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
   const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
 
@@ -72,18 +112,29 @@ export default function App() {
         {error && <p className="error">{error}</p>}
 
         {!loading && !error && view === "library" && (
-          <Library anime={filtered} onOpen={setSelected} onAdded={refresh} onManual={() => setAdding(true)} />
+          <Library
+            anime={filtered}
+            onOpen={setSelected}
+            onAdded={refresh}
+            onManual={() => setAdding(true)}
+            onContextMenu={openMenu}
+          />
         )}
         {!loading && view === "tier" && <TierList anime={anime} onOpen={setSelected} />}
         {!loading && view === "openings" && <OpeningsView />}
-        {!loading && view === "stats" && (
-          <StatsView anime={anime} onImport={() => setImporting(true)} onRelink={handleRelink} />
+        {!loading && view === "stats" && <StatsView anime={anime} />}
+        {view === "settings" && (
+          <Settings onImport={() => setImporting(true)} onRelink={handleRelink} />
         )}
       </main>
 
       {selected && <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />}
-      {adding && <AddModal onClose={() => setAdding(false)} onAdded={refresh} />}
+      {adding && <AddModal onClose={() => setAdding(false)} onAdded={handleAddOpen} />}
       {importing && <ImportModal onClose={() => setImporting(false)} onImported={handleImported} />}
+
+      {menu && (
+        <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.anime)} onClose={() => setMenu(null)} />
+      )}
 
       {linking && linking.total > 0 && (
         <div className="link-toast">

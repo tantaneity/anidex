@@ -1277,6 +1277,68 @@ button {
   margin-bottom: 8px;
 }
 
+/* ---------- Settings ---------- */
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  max-width: 640px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.setting-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.setting-row__text .hint {
+  font-size: 12px;
+  max-width: 420px;
+}
+
+/* ---------- Context menu ---------- */
+.ctxmenu {
+  position: fixed;
+  z-index: 40;
+  min-width: 168px;
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.ctxmenu__item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: var(--text);
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.ctxmenu__item:hover {
+  background: var(--surface-3);
+}
+
+.ctxmenu__item--danger {
+  color: var(--accent);
+}
+
+.ctxmenu__divider {
+  height: 1px;
+  background: var(--border);
+  margin: 5px 6px;
+}
+
 .stat-bars {
   display: flex;
   flex-direction: column;

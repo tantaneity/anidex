@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { formatRating } from "../domain";
-import type { JikanSearchResult } from "../types";
+import { formatRating, sourceLangFor } from "../domain";
+import { useSettings } from "../settings";
+import type { Anime, JikanSearchResult } from "../types";
 
 interface UnifiedSearchProps {
   query: string;
   onQuery: (query: string) => void;
-  onAdded: () => void;
+  onAdded: (anime: Anime) => void;
 }
 
 const DEBOUNCE_MS = 500;
@@ -18,6 +19,7 @@ export function UnifiedSearch({ query, onQuery, onAdded }: UnifiedSearchProps) {
   const [busyMalId, setBusyMalId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const requestId = useRef(0);
+  const { searchLang } = useSettings();
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -29,20 +31,21 @@ export function UnifiedSearch({ query, onQuery, onAdded }: UnifiedSearchProps) {
     const current = ++requestId.current;
     const timer = setTimeout(async () => {
       try {
-        const found = await api.searchJikan(trimmed);
+        const found = await api.searchJikan(trimmed, sourceLangFor(searchLang, trimmed));
         if (current === requestId.current) setResults(found);
       } finally {
         if (current === requestId.current) setLoading(false);
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, searchLang]);
 
   const handleAdd = async (result: JikanSearchResult) => {
     setBusyMalId(result.malId);
     try {
-      await api.addFromJikan(result.malId);
-      onAdded();
+      const anime = await api.addFromJikan(result.malId);
+      onQuery("");
+      onAdded(anime);
     } finally {
       setBusyMalId(null);
     }

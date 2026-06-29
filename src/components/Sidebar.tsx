@@ -2,7 +2,7 @@ import { PIPELINE_STAGES, WATCH_STATUSES } from "../domain";
 import type { PipelineKey, WatchMeta } from "../domain";
 import type { WatchStatus } from "../types";
 
-export type NavView = "library" | "tier" | "openings" | "stats";
+export type NavView = "library" | "tier" | "openings" | "stats" | "settings";
 
 export type Filter =
   | { kind: "all" }
@@ -28,6 +28,7 @@ const NAV: { view: NavView; label: string; glyph: string }[] = [
   { view: "tier", label: "Tier list", glyph: "▤" },
   { view: "openings", label: "Openings", glyph: "◍" },
   { view: "stats", label: "Stats", glyph: "▦" },
+  { view: "settings", label: "Settings", glyph: "⚙" },
 ];
 
 export function Sidebar({ view, filter, counts, onView, onFilter }: SidebarProps) {

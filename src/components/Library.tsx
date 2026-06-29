@@ -11,6 +11,7 @@ interface LibraryProps {
   onOpen: (anime: Anime) => void;
   onAdded: () => void;
   onManual: () => void;
+  onContextMenu: (event: React.MouseEvent, anime: Anime) => void;
 }
 
 type SortKey = "rating" | "mine" | "title" | "year";
@@ -25,7 +26,7 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "title", label: "Title ↑" },
 ];
 
-export function Library({ anime, onOpen, onAdded, onManual }: LibraryProps) {
+export function Library({ anime, onOpen, onAdded, onManual, onContextMenu }: LibraryProps) {
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState(ALL_GENRES);
   const [sort, setSort] = useState<SortKey>("rating");
@@ -59,7 +60,14 @@ export function Library({ anime, onOpen, onAdded, onManual }: LibraryProps) {
 
       {featured && <Hero anime={featured} onOpen={onOpen} />}
 
-      <UnifiedSearch query={query} onQuery={setQuery} onAdded={onAdded} />
+      <UnifiedSearch
+        query={query}
+        onQuery={setQuery}
+        onAdded={(anime) => {
+          onAdded();
+          onOpen(anime);
+        }}
+      />
 
       <div className="library__controls">
         <div className="chips">
@@ -88,7 +96,7 @@ export function Library({ anime, onOpen, onAdded, onManual }: LibraryProps) {
       ) : (
         <div className="grid">
           {visible.map((item) => (
-            <AnimeCard key={item.id} anime={item} onClick={onOpen} />
+            <AnimeCard key={item.id} anime={item} onClick={onOpen} onContextMenu={onContextMenu} />
           ))}
         </div>
       )}

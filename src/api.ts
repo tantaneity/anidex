@@ -35,8 +35,8 @@ export const api = {
 
   resetLinks: () => invoke<void>("reset_links"),
 
-  searchJikan: (query: string) =>
-    invoke<JikanSearchResult[]>("search_jikan", { query }),
+  searchJikan: (query: string, sourceLang?: string) =>
+    invoke<JikanSearchResult[]>("search_jikan", { query, sourceLang }),
 
   addFromJikan: (malId: number) => invoke<Anime>("add_from_jikan", { malId }),
 

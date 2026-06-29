@@ -77,8 +77,9 @@ pub fn reset_links(database: State<Database>) -> AppResult<()> {
 pub async fn search_jikan(
     jikan: State<'_, JikanClient>,
     query: String,
+    source_lang: Option<String>,
 ) -> AppResult<Vec<JikanSearchResult>> {
-    jikan.search(&query).await
+    jikan.search_translated(&query, source_lang.as_deref()).await
 }
 
 #[tauri::command]

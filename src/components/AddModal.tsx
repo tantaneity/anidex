@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { api } from "../api";
-import type { JikanSearchResult } from "../types";
+import type { Anime, JikanSearchResult } from "../types";
 import { JikanSearch } from "./JikanSearch";
 
 interface AddModalProps {
   onClose: () => void;
-  onAdded: () => void;
+  onAdded: (anime: Anime) => void;
 }
 
 export function AddModal({ onClose, onAdded }: AddModalProps) {
@@ -14,8 +14,8 @@ export function AddModal({ onClose, onAdded }: AddModalProps) {
   const handlePick = async (result: JikanSearchResult) => {
     setBusyMalId(result.malId);
     try {
-      await api.addFromJikan(result.malId);
-      onAdded();
+      const anime = await api.addFromJikan(result.malId);
+      onAdded(anime);
       onClose();
     } finally {
       setBusyMalId(null);

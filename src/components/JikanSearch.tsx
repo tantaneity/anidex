@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
+import { sourceLangFor } from "../domain";
+import { useSettings } from "../settings";
 import type { JikanSearchResult } from "../types";
 
 interface JikanSearchProps {
@@ -16,6 +18,7 @@ export function JikanSearch({ onPick, busyMalId }: JikanSearchProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const requestId = useRef(0);
+  const { searchLang } = useSettings();
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -29,7 +32,7 @@ export function JikanSearch({ onPick, busyMalId }: JikanSearchProps) {
     const current = ++requestId.current;
     const timer = setTimeout(async () => {
       try {
-        const found = await api.searchJikan(trimmed);
+        const found = await api.searchJikan(trimmed, sourceLangFor(searchLang, trimmed));
         if (current === requestId.current) {
           setResults(found);
           setError(null);
@@ -46,7 +49,7 @@ export function JikanSearch({ onPick, busyMalId }: JikanSearchProps) {
     }, DEBOUNCE_MS);
 
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, searchLang]);
 
   return (
     <div className="jikan-search">

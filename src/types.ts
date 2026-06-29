@@ -1,5 +1,7 @@
 export type WatchStatus = "watching" | "completed" | "plan" | "dropped";
 
+export type SearchLang = "auto" | "en" | "ru" | "ja";
+
 export interface Anime {
   id: number;
   titleRu: string;

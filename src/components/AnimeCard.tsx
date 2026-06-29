@@ -5,9 +5,10 @@ import type { Anime } from "../types";
 interface AnimeCardProps {
   anime: Anime;
   onClick: (anime: Anime) => void;
+  onContextMenu: (event: React.MouseEvent, anime: Anime) => void;
 }
 
-export const AnimeCard = memo(function AnimeCard({ anime, onClick }: AnimeCardProps) {
+export const AnimeCard = memo(function AnimeCard({ anime, onClick, onContextMenu }: AnimeCardProps) {
   const meta = watchMeta(anime.watchStatus);
   const showProgress =
     anime.watchStatus === "watching" && anime.episodes && anime.watchedEpisodes != null;
@@ -16,7 +17,11 @@ export const AnimeCard = memo(function AnimeCard({ anime, onClick }: AnimeCardPr
     : 0;
 
   return (
-    <button className="card" onClick={() => onClick(anime)}>
+    <button
+      className="card"
+      onClick={() => onClick(anime)}
+      onContextMenu={(event) => onContextMenu(event, anime)}
+    >
       <div className="card__poster">
         {anime.posterUrl ? (
           <img src={anime.posterUrl} alt={anime.titleRu} loading="lazy" />
