@@ -7,12 +7,13 @@ import type { JikanSearchResult } from "../types";
 interface JikanSearchProps {
   onPick: (result: JikanSearchResult) => void;
   busyMalId: number | null;
+  libraryMalIds?: Set<number>;
 }
 
 const DEBOUNCE_MS = 500;
 const MIN_QUERY_LENGTH = 2;
 
-export function JikanSearch({ onPick, busyMalId }: JikanSearchProps) {
+export function JikanSearch({ onPick, busyMalId, libraryMalIds }: JikanSearchProps) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<JikanSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
@@ -86,7 +87,11 @@ export function JikanSearch({ onPick, busyMalId }: JikanSearchProps) {
                   {result.episodes ? ` · ${result.episodes} эп.` : ""}
                 </span>
               </div>
-              {busyMalId === result.malId && <span className="hint">…</span>}
+              {libraryMalIds?.has(result.malId) ? (
+                <span className="usearch__inlib">✓ In library</span>
+              ) : (
+                busyMalId === result.malId && <span className="hint">…</span>
+              )}
             </button>
           </li>
         ))}

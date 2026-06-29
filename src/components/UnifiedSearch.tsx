@@ -7,13 +7,14 @@ import type { Anime, JikanSearchResult } from "../types";
 interface UnifiedSearchProps {
   query: string;
   onQuery: (query: string) => void;
+  libraryByMal: Map<number, Anime>;
   onAdded: (anime: Anime) => void;
 }
 
 const DEBOUNCE_MS = 500;
 const MIN_QUERY_LENGTH = 2;
 
-export function UnifiedSearch({ query, onQuery, onAdded }: UnifiedSearchProps) {
+export function UnifiedSearch({ query, onQuery, libraryByMal, onAdded }: UnifiedSearchProps) {
   const [results, setResults] = useState<JikanSearchResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [busyMalId, setBusyMalId] = useState<number | null>(null);
@@ -41,6 +42,12 @@ export function UnifiedSearch({ query, onQuery, onAdded }: UnifiedSearchProps) {
   }, [query, searchLang]);
 
   const handleAdd = async (result: JikanSearchResult) => {
+    const existing = libraryByMal.get(result.malId);
+    if (existing) {
+      onQuery("");
+      onAdded(existing);
+      return;
+    }
     setBusyMalId(result.malId);
     try {
       const anime = await api.addFromJikan(result.malId);
@@ -72,30 +79,37 @@ export function UnifiedSearch({ query, onQuery, onAdded }: UnifiedSearchProps) {
           <span className="usearch__drop-head">
             {loading ? "Searching MyAnimeList…" : "Add from MyAnimeList"}
           </span>
-          {results.map((result) => (
-            <button
-              key={result.malId}
-              className="usearch__result"
-              disabled={busyMalId !== null}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => handleAdd(result)}
-            >
-              {result.imageUrl ? (
-                <img src={result.imageUrl} alt={result.title} loading="lazy" />
-              ) : (
-                <div className="usearch__result-ph" />
-              )}
-              <div className="usearch__result-info">
-                <span className="usearch__result-title">{result.title}</span>
-                <span className="usearch__result-meta">
-                  ★ {formatRating(result.score)}
-                  {result.year ? ` · ${result.year}` : ""}
-                  {result.mediaType ? ` · ${result.mediaType}` : ""}
-                </span>
-              </div>
-              <span className="usearch__add">{busyMalId === result.malId ? "…" : "+"}</span>
-            </button>
-          ))}
+          {results.map((result) => {
+            const inLibrary = libraryByMal.has(result.malId);
+            return (
+              <button
+                key={result.malId}
+                className="usearch__result"
+                disabled={busyMalId !== null}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => handleAdd(result)}
+              >
+                {result.imageUrl ? (
+                  <img src={result.imageUrl} alt={result.title} loading="lazy" />
+                ) : (
+                  <div className="usearch__result-ph" />
+                )}
+                <div className="usearch__result-info">
+                  <span className="usearch__result-title">{result.title}</span>
+                  <span className="usearch__result-meta">
+                    ★ {formatRating(result.score)}
+                    {result.year ? ` · ${result.year}` : ""}
+                    {result.mediaType ? ` · ${result.mediaType}` : ""}
+                  </span>
+                </div>
+                {inLibrary ? (
+                  <span className="usearch__inlib">✓ In library</span>
+                ) : (
+                  <span className="usearch__add">{busyMalId === result.malId ? "…" : "+"}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>

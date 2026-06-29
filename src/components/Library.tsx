@@ -8,6 +8,7 @@ import { Dropdown } from "./Dropdown";
 
 interface LibraryProps {
   anime: Anime[];
+  libraryByMal: Map<number, Anime>;
   onOpen: (anime: Anime) => void;
   onAdded: () => void;
   onManual: () => void;
@@ -26,7 +27,14 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: "title", label: "Title ↑" },
 ];
 
-export function Library({ anime, onOpen, onAdded, onManual, onContextMenu }: LibraryProps) {
+export function Library({
+  anime,
+  libraryByMal,
+  onOpen,
+  onAdded,
+  onManual,
+  onContextMenu,
+}: LibraryProps) {
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState(ALL_GENRES);
   const [sort, setSort] = useState<SortKey>("rating");
@@ -63,6 +71,7 @@ export function Library({ anime, onOpen, onAdded, onManual, onContextMenu }: Lib
       <UnifiedSearch
         query={query}
         onQuery={setQuery}
+        libraryByMal={libraryByMal}
         onAdded={(anime) => {
           onAdded();
           onOpen(anime);

@@ -97,6 +97,13 @@ export default function App() {
 
   const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
   const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
+  const libraryByMal = useMemo(() => {
+    const map = new Map<number, Anime>();
+    for (const item of anime) {
+      if (item.malId != null) map.set(item.malId, item);
+    }
+    return map;
+  }, [anime]);
 
   const handleFilter = (next: Filter) => {
     setFilter(next);
@@ -114,6 +121,7 @@ export default function App() {
         {!loading && !error && view === "library" && (
           <Library
             anime={filtered}
+            libraryByMal={libraryByMal}
             onOpen={setSelected}
             onAdded={refresh}
             onManual={() => setAdding(true)}
@@ -129,7 +137,13 @@ export default function App() {
       </main>
 
       {selected && <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />}
-      {adding && <AddModal onClose={() => setAdding(false)} onAdded={handleAddOpen} />}
+      {adding && (
+        <AddModal
+          onClose={() => setAdding(false)}
+          onAdded={handleAddOpen}
+          libraryMalIds={new Set(libraryByMal.keys())}
+        />
+      )}
       {importing && <ImportModal onClose={() => setImporting(false)} onImported={handleImported} />}
 
       {menu && (

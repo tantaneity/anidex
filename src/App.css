@@ -559,6 +559,14 @@ button {
   text-align: center;
 }
 
+.usearch__inlib {
+  flex-shrink: 0;
+  color: var(--green);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* ---------- Controls ---------- */
 .library__controls {
   display: flex;

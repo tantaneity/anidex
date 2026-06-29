@@ -6,9 +6,10 @@ import { JikanSearch } from "./JikanSearch";
 interface AddModalProps {
   onClose: () => void;
   onAdded: (anime: Anime) => void;
+  libraryMalIds: Set<number>;
 }
 
-export function AddModal({ onClose, onAdded }: AddModalProps) {
+export function AddModal({ onClose, onAdded, libraryMalIds }: AddModalProps) {
   const [busyMalId, setBusyMalId] = useState<number | null>(null);
 
   const handlePick = async (result: JikanSearchResult) => {
@@ -30,7 +31,7 @@ export function AddModal({ onClose, onAdded }: AddModalProps) {
         </button>
         <h2 className="modal__heading">Add anime</h2>
         <p className="hint">Search MyAnimeList and pick a title. Poster and score come along.</p>
-        <JikanSearch onPick={handlePick} busyMalId={busyMalId} />
+        <JikanSearch onPick={handlePick} busyMalId={busyMalId} libraryMalIds={libraryMalIds} />
       </div>
     </div>
   );
