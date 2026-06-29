@@ -1,0 +1,149 @@
+use std::time::Duration;
+
+use serde::{Deserialize, Serialize};
+use tokio::sync::Mutex;
+use tokio::time::{Instant, sleep};
+
+use crate::error::AppResult;
+use crate::models::MalLink;
+
+const BASE_URL: &str = "https://api.jikan.moe/v4";
+const MIN_REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
+const DEFAULT_SEARCH_LIMIT: u8 = 10;
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct JikanSearchResult {
+    pub mal_id: i64,
+    pub title: String,
+    pub title_english: Option<String>,
+    pub score: Option<f64>,
+    pub episodes: Option<i64>,
+    pub image_url: Option<String>,
+}
+
+impl JikanSearchResult {
+    pub fn into_link(self) -> MalLink {
+        MalLink {
+            mal_id: self.mal_id,
+            mal_title: self.title_english.unwrap_or(self.title),
+            poster_url: self.image_url,
+            global_rating: self.score,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanListResponse {
+    data: Vec<JikanAnimeNode>,
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanItemResponse {
+    data: JikanAnimeNode,
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanAnimeNode {
+    mal_id: i64,
+    title: String,
+    title_english: Option<String>,
+    score: Option<f64>,
+    episodes: Option<i64>,
+    images: JikanImages,
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanImages {
+    jpg: JikanImageUrls,
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanImageUrls {
+    large_image_url: Option<String>,
+    image_url: Option<String>,
+}
+
+impl From<JikanAnimeNode> for JikanSearchResult {
+    fn from(node: JikanAnimeNode) -> Self {
+        let image_url = node.images.jpg.large_image_url.or(node.images.jpg.image_url);
+        Self {
+            mal_id: node.mal_id,
+            title: node.title,
+            title_english: node.title_english,
+            score: node.score,
+            episodes: node.episodes,
+            image_url,
+        }
+    }
+}
+
+pub struct JikanClient {
+    http: reqwest::Client,
+    last_request: Mutex<Option<Instant>>,
+}
+
+impl JikanClient {
+    pub fn new() -> Self {
+        Self {
+            http: reqwest::Client::new(),
+            last_request: Mutex::new(None),
+        }
+    }
+
+    async fn throttle(&self) {
+        let mut last = self.last_request.lock().await;
+        if let Some(previous) = *last {
+            let elapsed = previous.elapsed();
+            if elapsed < MIN_REQUEST_INTERVAL {
+                sleep(MIN_REQUEST_INTERVAL - elapsed).await;
+            }
+        }
+        *last = Some(Instant::now());
+    }
+
+    pub async fn search(&self, query: &str) -> AppResult<Vec<JikanSearchResult>> {
+        self.throttle().await;
+        let response = self
+            .http
+            .get(format!("{BASE_URL}/anime"))
+            .query(&[
+                ("q", query),
+                ("limit", &DEFAULT_SEARCH_LIMIT.to_string()),
+                ("sfw", "true"),
+            ])
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<JikanListResponse>()
+            .await?;
+        Ok(response.data.into_iter().map(Into::into).collect())
+    }
+
+    pub async fn top_match(&self, query: &str) -> AppResult<Option<JikanSearchResult>> {
+        self.throttle().await;
+        let response = self
+            .http
+            .get(format!("{BASE_URL}/anime"))
+            .query(&[("q", query), ("limit", "1"), ("sfw", "true")])
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<JikanListResponse>()
+            .await?;
+        Ok(response.data.into_iter().next().map(Into::into))
+    }
+
+    pub async fn get(&self, mal_id: i64) -> AppResult<JikanSearchResult> {
+        self.throttle().await;
+        let response = self
+            .http
+            .get(format!("{BASE_URL}/anime/{mal_id}"))
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<JikanItemResponse>()
+            .await?;
+        Ok(response.data.into())
+    }
+}

@@ -1,0 +1,227 @@
+use rusqlite::{params, Connection, OptionalExtension, Row};
+
+use crate::error::{AppError, AppResult};
+use crate::models::{
+    Achievement, Anime, AnimeExtras, Ending, MalLink, NewAnime, Opening, WatchlistEntry,
+};
+
+const ANIME_COLUMNS: &str =
+    "id, title_ru, status, episodes, seasons_text, extra_content, my_rating, \
+     mal_id, mal_title, poster_url, global_rating";
+
+fn map_anime(row: &Row) -> rusqlite::Result<Anime> {
+    Ok(Anime {
+        id: row.get(0)?,
+        title_ru: row.get(1)?,
+        status: row.get(2)?,
+        episodes: row.get(3)?,
+        seasons_text: row.get(4)?,
+        extra_content: row.get(5)?,
+        my_rating: row.get(6)?,
+        mal_id: row.get(7)?,
+        mal_title: row.get(8)?,
+        poster_url: row.get(9)?,
+        global_rating: row.get(10)?,
+    })
+}
+
+pub struct AnimeRepository;
+
+impl AnimeRepository {
+    pub fn list(connection: &Connection) -> AppResult<Vec<Anime>> {
+        let sql = format!("SELECT {ANIME_COLUMNS} FROM anime ORDER BY title_ru COLLATE NOCASE");
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], map_anime)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn get(connection: &Connection, id: i64) -> AppResult<Anime> {
+        let sql = format!("SELECT {ANIME_COLUMNS} FROM anime WHERE id = ?1");
+        connection
+            .query_row(&sql, params![id], map_anime)
+            .optional()?
+            .ok_or_else(|| AppError::NotFound(format!("anime {id}")))
+    }
+
+    pub fn upsert(connection: &Connection, anime: &NewAnime) -> AppResult<i64> {
+        connection.query_row(
+            "INSERT INTO anime (title_ru, status, episodes, seasons_text, extra_content, my_rating)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(title_ru) DO UPDATE SET
+                status = excluded.status,
+                episodes = excluded.episodes,
+                seasons_text = excluded.seasons_text,
+                extra_content = excluded.extra_content,
+                my_rating = excluded.my_rating
+             RETURNING id",
+            params![
+                anime.title_ru.trim(),
+                anime.status,
+                anime.episodes,
+                anime.seasons_text,
+                anime.extra_content,
+                anime.my_rating,
+            ],
+            |row| row.get(0),
+        )
+        .map_err(AppError::from)
+    }
+
+    pub fn set_mal_link(connection: &Connection, id: i64, link: &MalLink) -> AppResult<()> {
+        connection.execute(
+            "UPDATE anime SET mal_id = ?2, mal_title = ?3, poster_url = ?4, global_rating = ?5
+             WHERE id = ?1",
+            params![id, link.mal_id, link.mal_title, link.poster_url, link.global_rating],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_my_rating(connection: &Connection, id: i64, rating: Option<f64>) -> AppResult<()> {
+        connection.execute(
+            "UPDATE anime SET my_rating = ?2 WHERE id = ?1",
+            params![id, rating],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete(connection: &Connection, id: i64) -> AppResult<()> {
+        connection.execute("DELETE FROM anime WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
+    pub fn extras_for_title(connection: &Connection, title: &str) -> AppResult<AnimeExtras> {
+        let key = title.trim();
+        Ok(AnimeExtras {
+            openings: Self::query_openings(connection, key)?,
+            endings: Self::query_endings(connection, key)?,
+            achievements: Self::query_achievements(connection, key)?,
+        })
+    }
+
+    fn query_openings(connection: &Connection, key: &str) -> AppResult<Vec<Opening>> {
+        let mut statement = connection.prepare(
+            "SELECT id, anime_title, number, name FROM opening
+             WHERE TRIM(anime_title) = ?1 OR TRIM(anime_title) LIKE ?1 || ' %'
+             ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![key], |row| {
+            Ok(Opening {
+                id: row.get(0)?,
+                anime_title: row.get(1)?,
+                number: row.get(2)?,
+                name: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    fn query_endings(connection: &Connection, key: &str) -> AppResult<Vec<Ending>> {
+        let mut statement = connection.prepare(
+            "SELECT id, anime_title, number, name FROM ending
+             WHERE TRIM(anime_title) = ?1 OR TRIM(anime_title) LIKE ?1 || ' %'
+             ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![key], |row| {
+            Ok(Ending {
+                id: row.get(0)?,
+                anime_title: row.get(1)?,
+                number: row.get(2)?,
+                name: row.get(3)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    fn query_achievements(connection: &Connection, key: &str) -> AppResult<Vec<Achievement>> {
+        let mut statement = connection.prepare(
+            "SELECT id, anime_title, location, name, description FROM achievement
+             WHERE TRIM(anime_title) = ?1 OR TRIM(anime_title) LIKE ?1 || ' %'
+             ORDER BY id",
+        )?;
+        let rows = statement.query_map(params![key], |row| {
+            Ok(Achievement {
+                id: row.get(0)?,
+                anime_title: row.get(1)?,
+                location: row.get(2)?,
+                name: row.get(3)?,
+                description: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn list_watchlist(connection: &Connection) -> AppResult<Vec<WatchlistEntry>> {
+        let mut statement = connection
+            .prepare("SELECT id, title_ru FROM watchlist ORDER BY title_ru COLLATE NOCASE")?;
+        let rows = statement.query_map([], |row| {
+            Ok(WatchlistEntry {
+                id: row.get(0)?,
+                title_ru: row.get(1)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+}
+
+pub struct ImportRepository;
+
+impl ImportRepository {
+    pub fn clear_children(connection: &Connection) -> AppResult<()> {
+        connection.execute_batch(
+            "DELETE FROM watchlist;
+             DELETE FROM opening;
+             DELETE FROM ending;
+             DELETE FROM achievement;",
+        )?;
+        Ok(())
+    }
+
+    pub fn insert_watchlist(connection: &Connection, title: &str) -> AppResult<()> {
+        connection.execute(
+            "INSERT OR IGNORE INTO watchlist (title_ru) VALUES (?1)",
+            params![title.trim()],
+        )?;
+        Ok(())
+    }
+
+    pub fn insert_opening(
+        connection: &Connection,
+        anime_title: &str,
+        number: Option<&str>,
+        name: &str,
+    ) -> AppResult<()> {
+        connection.execute(
+            "INSERT INTO opening (anime_title, number, name) VALUES (?1, ?2, ?3)",
+            params![anime_title, number, name],
+        )?;
+        Ok(())
+    }
+
+    pub fn insert_ending(
+        connection: &Connection,
+        anime_title: &str,
+        number: Option<&str>,
+        name: &str,
+    ) -> AppResult<()> {
+        connection.execute(
+            "INSERT INTO ending (anime_title, number, name) VALUES (?1, ?2, ?3)",
+            params![anime_title, number, name],
+        )?;
+        Ok(())
+    }
+
+    pub fn insert_achievement(
+        connection: &Connection,
+        anime_title: &str,
+        location: Option<&str>,
+        name: &str,
+        description: Option<&str>,
+    ) -> AppResult<()> {
+        connection.execute(
+            "INSERT INTO achievement (anime_title, location, name, description)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![anime_title, location, name, description],
+        )?;
+        Ok(())
+    }
+}
