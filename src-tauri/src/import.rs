@@ -79,17 +79,19 @@ impl XlsxImporter {
 
     pub fn persist(database: &Database, parsed: ParsedWorkbook) -> AppResult<ImportSummary> {
         database.with_connection(|connection| {
-            ImportRepository::clear_children(connection)?;
+            let transaction = connection.unchecked_transaction()?;
+
+            ImportRepository::clear_children(&transaction)?;
 
             for anime in &parsed.anime {
-                AnimeRepository::upsert(connection, anime)?;
+                AnimeRepository::upsert(&transaction, anime)?;
             }
             for title in &parsed.watchlist {
-                ImportRepository::insert_plan(connection, title)?;
+                ImportRepository::insert_plan(&transaction, title)?;
             }
             for track in &parsed.openings {
                 ImportRepository::insert_opening(
-                    connection,
+                    &transaction,
                     &track.anime_title,
                     track.number.as_deref(),
                     &track.name,
@@ -97,7 +99,7 @@ impl XlsxImporter {
             }
             for track in &parsed.endings {
                 ImportRepository::insert_ending(
-                    connection,
+                    &transaction,
                     &track.anime_title,
                     track.number.as_deref(),
                     &track.name,
@@ -105,7 +107,7 @@ impl XlsxImporter {
             }
             for achievement in &parsed.achievements {
                 ImportRepository::insert_achievement(
-                    connection,
+                    &transaction,
                     &achievement.anime_title,
                     achievement.location.as_deref(),
                     &achievement.name,
@@ -113,14 +115,16 @@ impl XlsxImporter {
                 )?;
             }
 
-            Ok(ImportSummary {
+            let summary = ImportSummary {
                 anime: parsed.anime.len(),
                 watchlist: parsed.watchlist.len(),
                 openings: parsed.openings.len(),
                 endings: parsed.endings.len(),
                 achievements: parsed.achievements.len(),
                 linked: 0,
-            })
+            };
+            transaction.commit()?;
+            Ok(summary)
         })
     }
 }

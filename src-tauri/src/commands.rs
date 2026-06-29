@@ -117,7 +117,10 @@ pub async fn link_anime(
 }
 
 #[tauri::command]
-pub fn import_xlsx(database: State<Database>, path: String) -> AppResult<ImportSummary> {
+pub async fn import_xlsx(
+    database: State<'_, Database>,
+    path: String,
+) -> AppResult<ImportSummary> {
     let parsed = XlsxImporter::parse(&PathBuf::from(path))?;
     XlsxImporter::persist(&database, parsed)
 }
