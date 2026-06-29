@@ -19,6 +19,7 @@ struct LinkProgress {
     total: usize,
     linked: usize,
     title: String,
+    anime: Option<Anime>,
 }
 
 #[tauri::command]
@@ -137,13 +138,15 @@ pub async fn auto_link_all(
     let mut linked = 0;
 
     for (index, anime) in pending.into_iter().enumerate() {
+        let mut updated = None;
         match jikan.top_match(&anime.title_ru).await {
             Ok(Some(result)) => {
                 let link = result.into_link();
-                database.with_connection(|connection| {
+                updated = Some(database.with_connection(|connection| {
                     AnimeRepository::set_mal_link(connection, anime.id, &link)?;
-                    AnimeRepository::mark_link_attempted(connection, anime.id)
-                })?;
+                    AnimeRepository::mark_link_attempted(connection, anime.id)?;
+                    AnimeRepository::get(connection, anime.id)
+                })?);
                 linked += 1;
             }
             Ok(None) => {
@@ -163,6 +166,7 @@ pub async fn auto_link_all(
                 total,
                 linked,
                 title: anime.title_ru,
+                anime: updated,
             },
         );
     }

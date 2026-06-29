@@ -14,10 +14,8 @@ import { ImportModal } from "./components/ImportModal";
 import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
 import type { Anime, LinkProgress } from "./types";
 
-const REFRESH_EVERY = 5;
-
 export default function App() {
-  const { anime, loading, error, refresh } = useAnimeList();
+  const { anime, loading, error, refresh, patchAnime } = useAnimeList();
   const [view, setView] = useState<NavView>("library");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [selected, setSelected] = useState<Anime | null>(null);
@@ -30,23 +28,18 @@ export default function App() {
     if (linkingRef.current) return;
     linkingRef.current = true;
     let unlisten: (() => void) | undefined;
-    let lastRefreshAt = 0;
     try {
       unlisten = await api.onLinkProgress((progress) => {
         setLinking(progress);
-        if (progress.done - lastRefreshAt >= REFRESH_EVERY || progress.done === progress.total) {
-          lastRefreshAt = progress.done;
-          void refresh();
-        }
+        if (progress.anime) patchAnime(progress.anime);
       });
       await api.autoLinkAll();
-      await refresh();
     } finally {
       unlisten?.();
       linkingRef.current = false;
       setLinking(null);
     }
-  }, [refresh]);
+  }, [patchAnime]);
 
   useEffect(() => {
     void runAutoLink();

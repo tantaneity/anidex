@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { formatRating, mediaLine, watchMeta } from "../domain";
 import type { Anime } from "../types";
 
@@ -6,7 +7,7 @@ interface AnimeCardProps {
   onClick: (anime: Anime) => void;
 }
 
-export function AnimeCard({ anime, onClick }: AnimeCardProps) {
+export const AnimeCard = memo(function AnimeCard({ anime, onClick }: AnimeCardProps) {
   const meta = watchMeta(anime.watchStatus);
   const showProgress =
     anime.watchStatus === "watching" && anime.episodes && anime.watchedEpisodes != null;
@@ -44,4 +45,4 @@ export function AnimeCard({ anime, onClick }: AnimeCardProps) {
       </div>
     </button>
   );
-}
+});

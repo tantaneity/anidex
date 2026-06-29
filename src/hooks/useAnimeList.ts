@@ -19,9 +19,13 @@ export function useAnimeList() {
     }
   }, []);
 
+  const patchAnime = useCallback((updated: Anime) => {
+    setAnime((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+  }, []);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
 
-  return { anime, loading, error, refresh };
+  return { anime, loading, error, refresh, patchAnime };
 }

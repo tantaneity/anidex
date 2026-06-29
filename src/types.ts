@@ -75,4 +75,5 @@ export interface LinkProgress {
   total: number;
   linked: number;
   title: string;
+  anime: Anime | null;
 }
