@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import type { Anime, AnimeExtras, JikanSearchResult } from "../types";
+import { formatRating, mediaLine, parseGenres, WATCH_STATUSES } from "../domain";
+import type { Anime, AnimeExtras, JikanSearchResult, WatchStatus } from "../types";
 import { StarRating } from "./StarRating";
 import { JikanSearch } from "./JikanSearch";
 
@@ -23,9 +24,24 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
     void api.getExtras(anime.titleRu).then(setExtras);
   }, [anime.titleRu]);
 
+  const patch = (next: Partial<Anime>) => setCurrent((value) => ({ ...value, ...next }));
+
   const handleRating = async (rating: number | null) => {
     await api.setMyRating(current.id, rating);
-    setCurrent({ ...current, myRating: rating });
+    patch({ myRating: rating });
+    onChanged();
+  };
+
+  const handleWatchStatus = async (status: WatchStatus) => {
+    await api.setWatchStatus(current.id, status);
+    patch({ watchStatus: status });
+    onChanged();
+  };
+
+  const handleWatched = async (value: string) => {
+    const watched = value === "" ? null : Number(value);
+    await api.setWatchedEpisodes(current.id, watched);
+    patch({ watchedEpisodes: watched });
     onChanged();
   };
 
@@ -47,6 +63,8 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
     onClose();
   };
 
+  const genres = parseGenres(current.genres);
+
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(event) => event.stopPropagation()}>
@@ -59,22 +77,68 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
             {current.posterUrl ? (
               <img src={current.posterUrl} alt={current.titleRu} />
             ) : (
-              <div className="anime-card__placeholder">{current.titleRu.charAt(0)}</div>
+              <div className="card__placeholder">{current.titleRu.charAt(0)}</div>
             )}
           </div>
           <div className="detail__summary">
-            <h2>{current.titleRu}</h2>
-            {current.malTitle && <p className="detail__alt">{current.malTitle}</p>}
-            <div className="detail__ratings">
-              <span className="rating rating--global">★ {current.globalRating ?? "—"} глобальный</span>
+            <h2 className="detail__title">{current.titleRu}</h2>
+            {current.malTitle && current.malTitle !== current.titleRu && (
+              <p className="detail__alt">{current.malTitle}</p>
+            )}
+            <p className="detail__meta">{mediaLine(current)}</p>
+
+            {genres.length > 0 && (
+              <div className="detail__genres">
+                {genres.map((genre) => (
+                  <span key={genre} className="genre-tag">
+                    {genre}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="detail__scores">
+              <div className="bigscore">
+                <span className="bigscore__value">{formatRating(current.globalRating)}</span>
+                <span className="bigscore__label">global</span>
+              </div>
+              <StarRating value={current.myRating} onChange={handleRating} />
             </div>
-            <StarRating value={current.myRating} onChange={handleRating} />
+
+            <div className="segment">
+              {WATCH_STATUSES.map((meta) => (
+                <button
+                  key={meta.key}
+                  className={current.watchStatus === meta.key ? "segment__btn segment__btn--active" : "segment__btn"}
+                  style={current.watchStatus === meta.key ? { borderColor: meta.color, color: meta.color } : undefined}
+                  onClick={() => handleWatchStatus(meta.key)}
+                >
+                  {meta.label}
+                </button>
+              ))}
+            </div>
+
+            {current.watchStatus === "watching" && (
+              <label className="watched">
+                <span>Watched episodes</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={current.episodes ?? undefined}
+                  value={current.watchedEpisodes ?? ""}
+                  placeholder="0"
+                  onChange={(event) => handleWatched(event.target.value)}
+                />
+                {current.episodes ? <span className="watched__total">/ {current.episodes}</span> : null}
+              </label>
+            )}
+
             <div className="detail__actions">
               <button onClick={() => setRelinking((value) => !value)}>
-                {current.malId ? "Сменить привязку MAL" : "Привязать к MAL"}
+                {current.malId ? "Change MAL link" : "Link to MAL"}
               </button>
               <button className="danger" onClick={handleDelete}>
-                Удалить
+                Delete
               </button>
             </div>
             {relinking && <JikanSearch onPick={handleRelink} busyMalId={busyMalId} />}
@@ -82,38 +146,17 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
         </header>
 
         <nav className="detail__tabs">
-          <TabButton tab="info" current={tab} onSelect={setTab} label="Инфо" />
-          <TabButton
-            tab="openings"
-            current={tab}
-            onSelect={setTab}
-            label={`Опенинги (${extras?.openings.length ?? 0})`}
-          />
-          <TabButton
-            tab="endings"
-            current={tab}
-            onSelect={setTab}
-            label={`Эндинги (${extras?.endings.length ?? 0})`}
-          />
-          <TabButton
-            tab="achievements"
-            current={tab}
-            onSelect={setTab}
-            label={`Ачивки (${extras?.achievements.length ?? 0})`}
-          />
+          <TabButton tab="info" current={tab} onSelect={setTab} label="Info" />
+          <TabButton tab="openings" current={tab} onSelect={setTab} label={`Openings (${extras?.openings.length ?? 0})`} />
+          <TabButton tab="endings" current={tab} onSelect={setTab} label={`Endings (${extras?.endings.length ?? 0})`} />
+          <TabButton tab="achievements" current={tab} onSelect={setTab} label={`Achievements (${extras?.achievements.length ?? 0})`} />
         </nav>
 
         <div className="detail__content">
           {tab === "info" && <InfoTab anime={current} />}
-          {tab === "openings" && (
-            <TrackList rows={extras?.openings ?? []} empty="Опенингов нет" />
-          )}
-          {tab === "endings" && (
-            <TrackList rows={extras?.endings ?? []} empty="Эндингов нет" />
-          )}
-          {tab === "achievements" && (
-            <AchievementList rows={extras?.achievements ?? []} />
-          )}
+          {tab === "openings" && <TrackList rows={extras?.openings ?? []} empty="No openings" />}
+          {tab === "endings" && <TrackList rows={extras?.endings ?? []} empty="No endings" />}
+          {tab === "achievements" && <AchievementList rows={extras?.achievements ?? []} />}
         </div>
       </div>
     </div>
@@ -129,10 +172,7 @@ interface TabButtonProps {
 
 function TabButton({ tab, current, label, onSelect }: TabButtonProps) {
   return (
-    <button
-      className={tab === current ? "tab tab--active" : "tab"}
-      onClick={() => onSelect(tab)}
-    >
+    <button className={tab === current ? "tab tab--active" : "tab"} onClick={() => onSelect(tab)}>
       {label}
     </button>
   );
@@ -140,23 +180,28 @@ function TabButton({ tab, current, label, onSelect }: TabButtonProps) {
 
 function InfoTab({ anime }: { anime: Anime }) {
   return (
-    <dl className="info-grid">
-      <Field label="Статус" value={anime.status} />
-      <Field label="Серии" value={anime.episodes?.toString() ?? null} />
-      <Field label="Серии по сезонам" value={anime.seasonsText} />
-      <Field label="Остальной контент" value={anime.extraContent} />
-    </dl>
+    <div className="info">
+      {anime.synopsis && <p className="info__synopsis">{anime.synopsis}</p>}
+      <dl className="info-grid">
+        <Field label="Sheet status" value={anime.status} />
+        <Field label="Episodes" value={anime.episodes?.toString() ?? null} />
+        <Field label="Seasons" value={anime.seasonsText} />
+        <Field label="Extra content" value={anime.extraContent} />
+      </dl>
+    </div>
   );
 }
 
 function Field({ label, value }: { label: string; value: string | null }) {
-  if (!value) {
-    return null;
-  }
+  if (!value) return null;
   return (
     <>
       <dt>{label}</dt>
-      <dd>{value.split("\n").map((line, index) => <div key={index}>{line}</div>)}</dd>
+      <dd>
+        {value.split("\n").map((line, index) => (
+          <div key={index}>{line}</div>
+        ))}
+      </dd>
     </>
   );
 }
@@ -168,9 +213,7 @@ interface TrackRow {
 }
 
 function TrackList({ rows, empty }: { rows: TrackRow[]; empty: string }) {
-  if (rows.length === 0) {
-    return <p className="hint">{empty}</p>;
-  }
+  if (rows.length === 0) return <p className="hint">{empty}</p>;
   return (
     <ul className="track-list">
       {rows.map((row) => (
@@ -191,9 +234,7 @@ interface AchievementItem {
 }
 
 function AchievementList({ rows }: { rows: AchievementItem[] }) {
-  if (rows.length === 0) {
-    return <p className="hint">Ачивок нет</p>;
-  }
+  if (rows.length === 0) return <p className="hint">No achievements</p>;
   return (
     <ul className="achievement-list">
       {rows.map((row) => (

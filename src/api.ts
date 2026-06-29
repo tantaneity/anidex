@@ -7,7 +7,8 @@ import type {
   ImportSummary,
   JikanSearchResult,
   LinkProgress,
-  WatchlistEntry,
+  Opening,
+  WatchStatus,
 } from "./types";
 
 const LINK_PROGRESS_EVENT = "link-progress";
@@ -19,10 +20,16 @@ export const api = {
 
   getExtras: (title: string) => invoke<AnimeExtras>("get_extras", { title }),
 
-  listWatchlist: () => invoke<WatchlistEntry[]>("list_watchlist"),
+  listOpenings: () => invoke<Opening[]>("list_openings"),
 
   setMyRating: (id: number, rating: number | null) =>
     invoke<void>("set_my_rating", { id, rating }),
+
+  setWatchStatus: (id: number, status: WatchStatus) =>
+    invoke<void>("set_watch_status", { id, status }),
+
+  setWatchedEpisodes: (id: number, watched: number | null) =>
+    invoke<void>("set_watched_episodes", { id, watched }),
 
   deleteAnime: (id: number) => invoke<void>("delete_anime", { id }),
 

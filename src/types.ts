@@ -1,3 +1,5 @@
+export type WatchStatus = "watching" | "completed" | "plan" | "dropped";
+
 export interface Anime {
   id: number;
   titleRu: string;
@@ -10,6 +12,12 @@ export interface Anime {
   malTitle: string | null;
   posterUrl: string | null;
   globalRating: number | null;
+  genres: string | null;
+  year: number | null;
+  mediaType: string | null;
+  synopsis: string | null;
+  watchStatus: WatchStatus;
+  watchedEpisodes: number | null;
 }
 
 export interface JikanSearchResult {
@@ -19,11 +27,10 @@ export interface JikanSearchResult {
   score: number | null;
   episodes: number | null;
   imageUrl: string | null;
-}
-
-export interface WatchlistEntry {
-  id: number;
-  titleRu: string;
+  year: number | null;
+  mediaType: string | null;
+  genres: string | null;
+  synopsis: string | null;
 }
 
 export interface Opening {

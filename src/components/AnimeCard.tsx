@@ -1,3 +1,4 @@
+import { formatRating, mediaLine, watchMeta } from "../domain";
 import type { Anime } from "../types";
 
 interface AnimeCardProps {
@@ -6,31 +7,41 @@ interface AnimeCardProps {
 }
 
 export function AnimeCard({ anime, onClick }: AnimeCardProps) {
+  const meta = watchMeta(anime.watchStatus);
+  const showProgress =
+    anime.watchStatus === "watching" && anime.episodes && anime.watchedEpisodes != null;
+  const progress = showProgress
+    ? Math.min(100, ((anime.watchedEpisodes ?? 0) / (anime.episodes ?? 1)) * 100)
+    : 0;
+
   return (
-    <button className="anime-card" onClick={() => onClick(anime)}>
-      <div className="anime-card__poster">
+    <button className="card" onClick={() => onClick(anime)}>
+      <div className="card__poster">
         {anime.posterUrl ? (
           <img src={anime.posterUrl} alt={anime.titleRu} loading="lazy" />
         ) : (
-          <div className="anime-card__placeholder">{anime.titleRu.charAt(0)}</div>
+          <div className="card__placeholder">{anime.titleRu.charAt(0)}</div>
         )}
-        <div className="anime-card__ratings">
-          <span className="rating rating--global" title="Глобальный рейтинг">
-            ★ {formatRating(anime.globalRating)}
-          </span>
-          <span className="rating rating--mine" title="Моя оценка">
-            ♥ {formatRating(anime.myRating)}
-          </span>
-        </div>
+        <div className="card__shade" />
+        <span className="card__status">
+          <span className="card__status-dot" style={{ background: meta.color }} />
+          {meta.label}
+        </span>
+        {anime.globalRating != null && (
+          <span className="card__score">{formatRating(anime.globalRating)}</span>
+        )}
       </div>
-      <div className="anime-card__body">
-        <span className="anime-card__title">{anime.titleRu}</span>
-        {anime.status && <span className="anime-card__status">{anime.status}</span>}
+      <div className="card__body">
+        <span className="card__title">{anime.titleRu}</span>
+        <span className="card__meta">{mediaLine(anime) || anime.status || ""}</span>
+        {showProgress ? (
+          <div className="card__progress">
+            <div className="card__progress-fill" style={{ width: `${progress}%` }} />
+          </div>
+        ) : (
+          anime.myRating != null && <span className="card__mine">♥ {formatRating(anime.myRating)}</span>
+        )}
       </div>
     </button>
   );
-}
-
-function formatRating(rating: number | null): string {
-  return rating === null ? "—" : rating.toString();
 }

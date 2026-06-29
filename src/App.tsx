@@ -1,139 +1,87 @@
 import { useMemo, useState } from "react";
 import "./App.css";
 import { useAnimeList } from "./hooks/useAnimeList";
-import { AnimeCard } from "./components/AnimeCard";
+import { Sidebar } from "./components/Sidebar";
+import type { Filter, NavView, SidebarCounts } from "./components/Sidebar";
+import { Library } from "./components/Library";
 import { AnimeDetail } from "./components/AnimeDetail";
-import { SearchAdd } from "./components/SearchAdd";
-import { ImportPanel } from "./components/ImportPanel";
-import { Watchlist } from "./components/Watchlist";
+import { TierList } from "./components/TierList";
+import { OpeningsView } from "./components/OpeningsView";
+import { StatsView } from "./components/StatsView";
+import { AddModal } from "./components/AddModal";
+import { ImportModal } from "./components/ImportModal";
+import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
 import type { Anime } from "./types";
-
-type View = "collection" | "add" | "import" | "watchlist";
-
-const ALL_STATUSES = "Все статусы";
-
-const NAV: { view: View; label: string }[] = [
-  { view: "collection", label: "Коллекция" },
-  { view: "watchlist", label: "Посмотреть позже" },
-  { view: "add", label: "Добавить" },
-  { view: "import", label: "Импорт" },
-];
 
 export default function App() {
   const { anime, loading, error, refresh } = useAnimeList();
-  const [view, setView] = useState<View>("collection");
+  const [view, setView] = useState<NavView>("library");
+  const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [selected, setSelected] = useState<Anime | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
+
+  const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
+
+  const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
+
+  const handleView = (next: NavView) => setView(next);
+  const handleFilter = (next: Filter) => {
+    setFilter(next);
+    setView("library");
+  };
 
   return (
     <div className="app">
-      <aside className="sidebar">
-        <h1 className="brand">anidex</h1>
-        <nav>
-          {NAV.map((item) => (
-            <button
-              key={item.view}
-              className={view === item.view ? "nav nav--active" : "nav"}
-              onClick={() => setView(item.view)}
-            >
-              {item.label}
-            </button>
-          ))}
-        </nav>
-      </aside>
+      <Sidebar view={view} filter={filter} counts={counts} onView={handleView} onFilter={handleFilter} />
 
       <main className="main">
-        {view === "collection" && (
-          <Collection
-            anime={anime}
-            loading={loading}
-            error={error}
+        {loading && <p className="hint">Loading…</p>}
+        {error && <p className="error">{error}</p>}
+
+        {!loading && !error && view === "library" && (
+          <Library
+            anime={filtered}
             onOpen={setSelected}
+            onAdded={refresh}
+            onManual={() => setAdding(true)}
           />
         )}
-        {view === "watchlist" && <Watchlist />}
-        {view === "add" && <SearchAdd onAdded={refresh} />}
-        {view === "import" && <ImportPanel onImported={refresh} />}
+        {!loading && view === "tier" && <TierList anime={anime} onOpen={setSelected} />}
+        {!loading && view === "openings" && <OpeningsView />}
+        {!loading && view === "stats" && <StatsView anime={anime} onImport={() => setImporting(true)} />}
       </main>
 
       {selected && (
-        <AnimeDetail
-          anime={selected}
-          onClose={() => setSelected(null)}
-          onChanged={refresh}
-        />
+        <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />
       )}
+      {adding && <AddModal onClose={() => setAdding(false)} onAdded={refresh} />}
+      {importing && <ImportModal onClose={() => setImporting(false)} onImported={refresh} />}
     </div>
   );
 }
 
-interface CollectionProps {
-  anime: Anime[];
-  loading: boolean;
-  error: string | null;
-  onOpen: (anime: Anime) => void;
+function buildCounts(anime: Anime[]): SidebarCounts {
+  const watch = Object.fromEntries(WATCH_STATUSES.map((meta) => [meta.key, 0])) as SidebarCounts["watch"];
+  const pipeline = Object.fromEntries(
+    PIPELINE_STAGES.map((meta) => [meta.key, 0]),
+  ) as SidebarCounts["pipeline"];
+
+  for (const item of anime) {
+    watch[item.watchStatus] += 1;
+    pipeline[pipelineOf(item)] += 1;
+  }
+  return { total: anime.length, watch, pipeline };
 }
 
-function Collection({ anime, loading, error, onOpen }: CollectionProps) {
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState(ALL_STATUSES);
-
-  const statuses = useMemo(() => {
-    const unique = new Set<string>();
-    anime.forEach((item) => item.status && unique.add(item.status));
-    return [ALL_STATUSES, ...[...unique].sort()];
-  }, [anime]);
-
-  const visible = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    return anime.filter((item) => {
-      const matchesStatus = status === ALL_STATUSES || item.status === status;
-      const matchesSearch =
-        needle === "" ||
-        item.titleRu.toLowerCase().includes(needle) ||
-        (item.malTitle?.toLowerCase().includes(needle) ?? false);
-      return matchesStatus && matchesSearch;
-    });
-  }, [anime, search, status]);
-
-  if (loading) {
-    return <p className="hint">Загрузка…</p>;
+function applyFilter(anime: Anime[], filter: Filter): Anime[] {
+  switch (filter.kind) {
+    case "watch":
+      return anime.filter((item) => item.watchStatus === filter.value);
+    case "pipeline":
+      return anime.filter((item) => pipelineOf(item) === filter.value);
+    case "all":
+    default:
+      return anime;
   }
-  if (error) {
-    return <p className="error">{error}</p>;
-  }
-  if (anime.length === 0) {
-    return (
-      <p className="hint">
-        Коллекция пуста. Импортируй из Excel или добавь через поиск.
-      </p>
-    );
-  }
-
-  return (
-    <section className="view">
-      <div className="collection__toolbar">
-        <input
-          className="filter-input"
-          type="search"
-          placeholder="Поиск по коллекции…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <select value={status} onChange={(event) => setStatus(event.target.value)}>
-          {statuses.map((option) => (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          ))}
-        </select>
-        <span className="collection__count">{visible.length}</span>
-      </div>
-
-      <div className="anime-grid">
-        {visible.map((item) => (
-          <AnimeCard key={item.id} anime={item} onClick={onOpen} />
-        ))}
-      </div>
-    </section>
-  );
 }
