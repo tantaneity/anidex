@@ -40,6 +40,22 @@ impl AnimeRepository {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    pub fn list_pending_links(connection: &Connection) -> AppResult<Vec<Anime>> {
+        let sql = format!(
+            "SELECT {ANIME_COLUMNS} FROM anime
+             WHERE mal_id IS NULL AND link_attempted = 0
+             ORDER BY id"
+        );
+        let mut statement = connection.prepare(&sql)?;
+        let rows = statement.query_map([], map_anime)?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn mark_link_attempted(connection: &Connection, id: i64) -> AppResult<()> {
+        connection.execute("UPDATE anime SET link_attempted = 1 WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+
     pub fn get(connection: &Connection, id: i64) -> AppResult<Anime> {
         let sql = format!("SELECT {ANIME_COLUMNS} FROM anime WHERE id = ?1");
         connection

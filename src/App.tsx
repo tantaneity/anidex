@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
+import { api } from "./api";
 import { useAnimeList } from "./hooks/useAnimeList";
 import { Sidebar } from "./components/Sidebar";
 import type { Filter, NavView, SidebarCounts } from "./components/Sidebar";
@@ -11,7 +12,9 @@ import { StatsView } from "./components/StatsView";
 import { AddModal } from "./components/AddModal";
 import { ImportModal } from "./components/ImportModal";
 import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
-import type { Anime } from "./types";
+import type { Anime, LinkProgress } from "./types";
+
+const REFRESH_EVERY = 5;
 
 export default function App() {
   const { anime, loading, error, refresh } = useAnimeList();
@@ -20,12 +23,42 @@ export default function App() {
   const [selected, setSelected] = useState<Anime | null>(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [linking, setLinking] = useState<LinkProgress | null>(null);
+  const linkingRef = useRef(false);
+
+  const runAutoLink = useCallback(async () => {
+    if (linkingRef.current) return;
+    linkingRef.current = true;
+    let unlisten: (() => void) | undefined;
+    let lastRefreshAt = 0;
+    try {
+      unlisten = await api.onLinkProgress((progress) => {
+        setLinking(progress);
+        if (progress.done - lastRefreshAt >= REFRESH_EVERY || progress.done === progress.total) {
+          lastRefreshAt = progress.done;
+          void refresh();
+        }
+      });
+      await api.autoLinkAll();
+      await refresh();
+    } finally {
+      unlisten?.();
+      linkingRef.current = false;
+      setLinking(null);
+    }
+  }, [refresh]);
+
+  useEffect(() => {
+    void runAutoLink();
+  }, [runAutoLink]);
+
+  const handleImported = useCallback(() => {
+    void refresh().then(() => runAutoLink());
+  }, [refresh, runAutoLink]);
 
   const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
-
   const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
 
-  const handleView = (next: NavView) => setView(next);
   const handleFilter = (next: Filter) => {
     setFilter(next);
     setView("library");
@@ -33,30 +66,40 @@ export default function App() {
 
   return (
     <div className="app">
-      <Sidebar view={view} filter={filter} counts={counts} onView={handleView} onFilter={handleFilter} />
+      <Sidebar view={view} filter={filter} counts={counts} onView={setView} onFilter={handleFilter} />
 
       <main className="main">
         {loading && <p className="hint">Loading…</p>}
         {error && <p className="error">{error}</p>}
 
         {!loading && !error && view === "library" && (
-          <Library
-            anime={filtered}
-            onOpen={setSelected}
-            onAdded={refresh}
-            onManual={() => setAdding(true)}
-          />
+          <Library anime={filtered} onOpen={setSelected} onAdded={refresh} onManual={() => setAdding(true)} />
         )}
         {!loading && view === "tier" && <TierList anime={anime} onOpen={setSelected} />}
         {!loading && view === "openings" && <OpeningsView />}
         {!loading && view === "stats" && <StatsView anime={anime} onImport={() => setImporting(true)} />}
       </main>
 
-      {selected && (
-        <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />
-      )}
+      {selected && <AnimeDetail anime={selected} onClose={() => setSelected(null)} onChanged={refresh} />}
       {adding && <AddModal onClose={() => setAdding(false)} onAdded={refresh} />}
-      {importing && <ImportModal onClose={() => setImporting(false)} onImported={refresh} />}
+      {importing && <ImportModal onClose={() => setImporting(false)} onImported={handleImported} />}
+
+      {linking && linking.total > 0 && (
+        <div className="link-toast">
+          <div className="link-toast__row">
+            <span className="link-toast__spinner" />
+            <span>
+              Pulling posters… {linking.done}/{linking.total}
+            </span>
+          </div>
+          <div className="link-toast__bar">
+            <div
+              className="link-toast__fill"
+              style={{ width: `${(linking.done / linking.total) * 100}%` }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

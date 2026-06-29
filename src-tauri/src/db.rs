@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS anime (
     media_type       TEXT,
     synopsis         TEXT,
     watch_status     TEXT NOT NULL DEFAULT 'completed',
-    watched_episodes INTEGER
+    watched_episodes INTEGER,
+    link_attempted   INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS opening (
@@ -53,13 +54,14 @@ CREATE INDEX IF NOT EXISTS idx_ending_title ON ending(anime_title);
 CREATE INDEX IF NOT EXISTS idx_achievement_title ON achievement(anime_title);
 ";
 
-const ADDED_COLUMNS: [&str; 6] = [
+const ADDED_COLUMNS: [&str; 7] = [
     "ALTER TABLE anime ADD COLUMN genres TEXT",
     "ALTER TABLE anime ADD COLUMN year INTEGER",
     "ALTER TABLE anime ADD COLUMN media_type TEXT",
     "ALTER TABLE anime ADD COLUMN synopsis TEXT",
     "ALTER TABLE anime ADD COLUMN watch_status TEXT NOT NULL DEFAULT 'completed'",
     "ALTER TABLE anime ADD COLUMN watched_episodes INTEGER",
+    "ALTER TABLE anime ADD COLUMN link_attempted INTEGER NOT NULL DEFAULT 0",
 ];
 
 fn migrate(connection: &Connection) -> AppResult<()> {

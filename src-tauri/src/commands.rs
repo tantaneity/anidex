@@ -131,22 +131,30 @@ pub async fn auto_link_all(
     database: State<'_, Database>,
     jikan: State<'_, JikanClient>,
 ) -> AppResult<usize> {
-    let unlinked: Vec<Anime> = database
-        .with_connection(AnimeRepository::list)?
-        .into_iter()
-        .filter(|anime| anime.mal_id.is_none())
-        .collect();
+    let pending = database.with_connection(AnimeRepository::list_pending_links)?;
 
-    let total = unlinked.len();
+    let total = pending.len();
     let mut linked = 0;
 
-    for (index, anime) in unlinked.into_iter().enumerate() {
-        if let Some(result) = jikan.top_match(&anime.title_ru).await? {
-            let link = result.into_link();
-            database.with_connection(|connection| {
-                AnimeRepository::set_mal_link(connection, anime.id, &link)
-            })?;
-            linked += 1;
+    for (index, anime) in pending.into_iter().enumerate() {
+        match jikan.top_match(&anime.title_ru).await {
+            Ok(Some(result)) => {
+                let link = result.into_link();
+                database.with_connection(|connection| {
+                    AnimeRepository::set_mal_link(connection, anime.id, &link)?;
+                    AnimeRepository::mark_link_attempted(connection, anime.id)
+                })?;
+                linked += 1;
+            }
+            Ok(None) => {
+                database.with_connection(|connection| {
+                    AnimeRepository::mark_link_attempted(connection, anime.id)
+                })?;
+            }
+            Err(error) => {
+                eprintln!("auto-link skipped '{}': {error}", anime.title_ru);
+                continue;
+            }
         }
         let _ = app.emit(
             LINK_PROGRESS_EVENT,
