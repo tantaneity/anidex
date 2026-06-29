@@ -14,7 +14,10 @@
       {
         "title": "anidex",
         "width": 1280,
-        "height": 800
+        "height": 800,
+        "minWidth": 940,
+        "minHeight": 600,
+        "theme": "Dark"
       }
     ],
     "security": {

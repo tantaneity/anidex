@@ -4,6 +4,7 @@ import type { Anime } from "../types";
 import { AnimeCard } from "./AnimeCard";
 import { Hero } from "./Hero";
 import { UnifiedSearch } from "./UnifiedSearch";
+import { Dropdown } from "./Dropdown";
 
 interface LibraryProps {
   anime: Anime[];
@@ -72,16 +73,14 @@ export function Library({ anime, onOpen, onAdded, onManual }: LibraryProps) {
             </button>
           ))}
         </div>
-        <label className="sort">
+        <div className="sort">
           <span>Sort</span>
-          <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
-            {SORTS.map((option) => (
-              <option key={option.key} value={option.key}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </label>
+          <Dropdown
+            value={sort}
+            options={SORTS.map((option) => ({ value: option.key, label: option.label }))}
+            onChange={setSort}
+          />
+        </div>
       </div>
 
       {visible.length === 0 ? (
