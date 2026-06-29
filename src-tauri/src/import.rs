@@ -85,7 +85,7 @@ impl XlsxImporter {
                 AnimeRepository::upsert(connection, anime)?;
             }
             for title in &parsed.watchlist {
-                ImportRepository::insert_watchlist(connection, title)?;
+                ImportRepository::insert_plan(connection, title)?;
             }
             for track in &parsed.openings {
                 ImportRepository::insert_opening(
@@ -138,6 +138,7 @@ fn parse_collection(range: &Range<Data>) -> Vec<NewAnime> {
                 seasons_text: cell_string(row, COL_SEASONS),
                 extra_content: cell_string(row, COL_EXTRA),
                 my_rating: cell_f64(row, COL_RATING),
+                watch_status: "completed".to_string(),
             })
         })
         .collect()

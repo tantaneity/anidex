@@ -1,13 +1,12 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::error::{AppError, AppResult};
-use crate::models::{
-    Achievement, Anime, AnimeExtras, Ending, MalLink, NewAnime, Opening, WatchlistEntry,
-};
+use crate::models::{Achievement, Anime, AnimeExtras, Ending, MalLink, NewAnime, Opening};
 
 const ANIME_COLUMNS: &str =
     "id, title_ru, status, episodes, seasons_text, extra_content, my_rating, \
-     mal_id, mal_title, poster_url, global_rating";
+     mal_id, mal_title, poster_url, global_rating, genres, year, media_type, \
+     synopsis, watch_status, watched_episodes";
 
 fn map_anime(row: &Row) -> rusqlite::Result<Anime> {
     Ok(Anime {
@@ -22,6 +21,12 @@ fn map_anime(row: &Row) -> rusqlite::Result<Anime> {
         mal_title: row.get(8)?,
         poster_url: row.get(9)?,
         global_rating: row.get(10)?,
+        genres: row.get(11)?,
+        year: row.get(12)?,
+        media_type: row.get(13)?,
+        synopsis: row.get(14)?,
+        watch_status: row.get(15)?,
+        watched_episodes: row.get(16)?,
     })
 }
 
@@ -45,8 +50,9 @@ impl AnimeRepository {
 
     pub fn upsert(connection: &Connection, anime: &NewAnime) -> AppResult<i64> {
         connection.query_row(
-            "INSERT INTO anime (title_ru, status, episodes, seasons_text, extra_content, my_rating)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO anime
+                (title_ru, status, episodes, seasons_text, extra_content, my_rating, watch_status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
              ON CONFLICT(title_ru) DO UPDATE SET
                 status = excluded.status,
                 episodes = excluded.episodes,
@@ -61,6 +67,7 @@ impl AnimeRepository {
                 anime.seasons_text,
                 anime.extra_content,
                 anime.my_rating,
+                anime.watch_status,
             ],
             |row| row.get(0),
         )
@@ -69,9 +76,21 @@ impl AnimeRepository {
 
     pub fn set_mal_link(connection: &Connection, id: i64, link: &MalLink) -> AppResult<()> {
         connection.execute(
-            "UPDATE anime SET mal_id = ?2, mal_title = ?3, poster_url = ?4, global_rating = ?5
+            "UPDATE anime SET
+                mal_id = ?2, mal_title = ?3, poster_url = ?4, global_rating = ?5,
+                genres = ?6, year = ?7, media_type = ?8, synopsis = ?9
              WHERE id = ?1",
-            params![id, link.mal_id, link.mal_title, link.poster_url, link.global_rating],
+            params![
+                id,
+                link.mal_id,
+                link.mal_title,
+                link.poster_url,
+                link.global_rating,
+                link.genres,
+                link.year,
+                link.media_type,
+                link.synopsis,
+            ],
         )?;
         Ok(())
     }
@@ -80,6 +99,26 @@ impl AnimeRepository {
         connection.execute(
             "UPDATE anime SET my_rating = ?2 WHERE id = ?1",
             params![id, rating],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_watch_status(connection: &Connection, id: i64, status: &str) -> AppResult<()> {
+        connection.execute(
+            "UPDATE anime SET watch_status = ?2 WHERE id = ?1",
+            params![id, status],
+        )?;
+        Ok(())
+    }
+
+    pub fn set_watched_episodes(
+        connection: &Connection,
+        id: i64,
+        watched: Option<i64>,
+    ) -> AppResult<()> {
+        connection.execute(
+            "UPDATE anime SET watched_episodes = ?2 WHERE id = ?1",
+            params![id, watched],
         )?;
         Ok(())
     }
@@ -150,17 +189,22 @@ impl AnimeRepository {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    pub fn list_watchlist(connection: &Connection) -> AppResult<Vec<WatchlistEntry>> {
-        let mut statement = connection
-            .prepare("SELECT id, title_ru FROM watchlist ORDER BY title_ru COLLATE NOCASE")?;
+    pub fn list_openings(connection: &Connection) -> AppResult<Vec<Opening>> {
+        let mut statement = connection.prepare(
+            "SELECT id, anime_title, number, name FROM opening
+             ORDER BY anime_title COLLATE NOCASE, id",
+        )?;
         let rows = statement.query_map([], |row| {
-            Ok(WatchlistEntry {
+            Ok(Opening {
                 id: row.get(0)?,
-                title_ru: row.get(1)?,
+                anime_title: row.get(1)?,
+                number: row.get(2)?,
+                name: row.get(3)?,
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
+
 }
 
 pub struct ImportRepository;
@@ -168,17 +212,16 @@ pub struct ImportRepository;
 impl ImportRepository {
     pub fn clear_children(connection: &Connection) -> AppResult<()> {
         connection.execute_batch(
-            "DELETE FROM watchlist;
-             DELETE FROM opening;
+            "DELETE FROM opening;
              DELETE FROM ending;
              DELETE FROM achievement;",
         )?;
         Ok(())
     }
 
-    pub fn insert_watchlist(connection: &Connection, title: &str) -> AppResult<()> {
+    pub fn insert_plan(connection: &Connection, title: &str) -> AppResult<()> {
         connection.execute(
-            "INSERT OR IGNORE INTO watchlist (title_ru) VALUES (?1)",
+            "INSERT OR IGNORE INTO anime (title_ru, watch_status) VALUES (?1, 'plan')",
             params![title.trim()],
         )?;
         Ok(())

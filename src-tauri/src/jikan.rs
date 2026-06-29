@@ -20,6 +20,10 @@ pub struct JikanSearchResult {
     pub score: Option<f64>,
     pub episodes: Option<i64>,
     pub image_url: Option<String>,
+    pub year: Option<i64>,
+    pub media_type: Option<String>,
+    pub genres: Option<String>,
+    pub synopsis: Option<String>,
 }
 
 impl JikanSearchResult {
@@ -29,6 +33,10 @@ impl JikanSearchResult {
             mal_title: self.title_english.unwrap_or(self.title),
             poster_url: self.image_url,
             global_rating: self.score,
+            genres: self.genres,
+            year: self.year,
+            media_type: self.media_type,
+            synopsis: self.synopsis,
         }
     }
 }
@@ -50,7 +58,18 @@ struct JikanAnimeNode {
     title_english: Option<String>,
     score: Option<f64>,
     episodes: Option<i64>,
+    year: Option<i64>,
+    #[serde(rename = "type")]
+    media_type: Option<String>,
+    synopsis: Option<String>,
+    #[serde(default)]
+    genres: Vec<JikanGenre>,
     images: JikanImages,
+}
+
+#[derive(Debug, Deserialize)]
+struct JikanGenre {
+    name: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -67,6 +86,17 @@ struct JikanImageUrls {
 impl From<JikanAnimeNode> for JikanSearchResult {
     fn from(node: JikanAnimeNode) -> Self {
         let image_url = node.images.jpg.large_image_url.or(node.images.jpg.image_url);
+        let genres = if node.genres.is_empty() {
+            None
+        } else {
+            Some(
+                node.genres
+                    .into_iter()
+                    .map(|genre| genre.name)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            )
+        };
         Self {
             mal_id: node.mal_id,
             title: node.title,
@@ -74,6 +104,10 @@ impl From<JikanAnimeNode> for JikanSearchResult {
             score: node.score,
             episodes: node.episodes,
             image_url,
+            year: node.year,
+            media_type: node.media_type,
+            genres,
+            synopsis: node.synopsis,
         }
     }
 }

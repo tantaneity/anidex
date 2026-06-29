@@ -14,6 +14,12 @@ pub struct Anime {
     pub mal_title: Option<String>,
     pub poster_url: Option<String>,
     pub global_rating: Option<f64>,
+    pub genres: Option<String>,
+    pub year: Option<i64>,
+    pub media_type: Option<String>,
+    pub synopsis: Option<String>,
+    pub watch_status: String,
+    pub watched_episodes: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -25,6 +31,7 @@ pub struct NewAnime {
     pub seasons_text: Option<String>,
     pub extra_content: Option<String>,
     pub my_rating: Option<f64>,
+    pub watch_status: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -34,13 +41,10 @@ pub struct MalLink {
     pub mal_title: String,
     pub poster_url: Option<String>,
     pub global_rating: Option<f64>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct WatchlistEntry {
-    pub id: i64,
-    pub title_ru: String,
+    pub genres: Option<String>,
+    pub year: Option<i64>,
+    pub media_type: Option<String>,
+    pub synopsis: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
