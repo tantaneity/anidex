@@ -92,6 +92,9 @@ pub async fn add_from_jikan(
     let title = result.title_english.clone().unwrap_or_else(|| result.title.clone());
     let link = result.into_link();
     database.with_connection(|connection| {
+        if let Some(existing) = AnimeRepository::find_by_mal_id(connection, mal_id)? {
+            return Ok(existing);
+        }
         let id = AnimeRepository::upsert(
             connection,
             &crate::models::NewAnime {
@@ -148,12 +151,22 @@ pub async fn auto_link_all(
         match jikan.match_title(&anime.title_ru).await {
             Ok(Some(result)) => {
                 let link = result.into_link();
-                updated = Some(database.with_connection(|connection| {
-                    AnimeRepository::set_mal_link(connection, anime.id, &link)?;
-                    AnimeRepository::mark_link_attempted(connection, anime.id)?;
-                    AnimeRepository::get(connection, anime.id)
-                })?);
-                linked += 1;
+                let taken = database.with_connection(|connection| {
+                    Ok(AnimeRepository::find_by_mal_id(connection, link.mal_id)?
+                        .is_some_and(|other| other.id != anime.id))
+                })?;
+                if taken {
+                    database.with_connection(|connection| {
+                        AnimeRepository::mark_link_attempted(connection, anime.id)
+                    })?;
+                } else {
+                    updated = Some(database.with_connection(|connection| {
+                        AnimeRepository::set_mal_link(connection, anime.id, &link)?;
+                        AnimeRepository::mark_link_attempted(connection, anime.id)?;
+                        AnimeRepository::get(connection, anime.id)
+                    })?);
+                    linked += 1;
+                }
             }
             Ok(None) => {
                 database.with_connection(|connection| {

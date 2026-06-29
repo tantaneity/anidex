@@ -75,6 +75,14 @@ impl AnimeRepository {
             .ok_or_else(|| AppError::NotFound(format!("anime {id}")))
     }
 
+    pub fn find_by_mal_id(connection: &Connection, mal_id: i64) -> AppResult<Option<Anime>> {
+        let sql = format!("SELECT {ANIME_COLUMNS} FROM anime WHERE mal_id = ?1");
+        connection
+            .query_row(&sql, params![mal_id], map_anime)
+            .optional()
+            .map_err(AppError::from)
+    }
+
     pub fn upsert(connection: &Connection, anime: &NewAnime) -> AppResult<i64> {
         connection.query_row(
             "INSERT INTO anime
