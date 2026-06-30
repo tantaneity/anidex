@@ -11,6 +11,7 @@ const BASE_URL: &str = "https://api.jikan.moe/v4";
 const TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
 const MIN_REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
 const DEFAULT_SEARCH_LIMIT: u8 = 10;
+const MATCH_SIMILARITY_FLOOR: f64 = 0.34;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -117,6 +118,65 @@ fn contains_cyrillic(text: &str) -> bool {
     text.chars().any(|character| matches!(character, '\u{0400}'..='\u{04FF}'))
 }
 
+fn normalize(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut previous_space = false;
+    for character in text.chars() {
+        if character.is_alphanumeric() {
+            out.extend(character.to_lowercase());
+            previous_space = false;
+        } else if !previous_space && !out.is_empty() {
+            out.push(' ');
+            previous_space = true;
+        }
+    }
+    out.trim_end().to_string()
+}
+
+fn levenshtein(a: &str, b: &str) -> usize {
+    let b_chars: Vec<char> = b.chars().collect();
+    let mut previous: Vec<usize> = (0..=b_chars.len()).collect();
+    let mut current = vec![0usize; b_chars.len() + 1];
+    for (i, a_char) in a.chars().enumerate() {
+        current[0] = i + 1;
+        for (j, &b_char) in b_chars.iter().enumerate() {
+            let cost = if a_char == b_char { 0 } else { 1 };
+            current[j + 1] = (previous[j + 1] + 1)
+                .min(current[j] + 1)
+                .min(previous[j] + cost);
+        }
+        std::mem::swap(&mut previous, &mut current);
+    }
+    previous[b_chars.len()]
+}
+
+fn similarity(query: &str, candidate: &str) -> f64 {
+    let query = normalize(query);
+    let candidate = normalize(candidate);
+    let longest = query.chars().count().max(candidate.chars().count());
+    if longest == 0 {
+        return 0.0;
+    }
+    1.0 - levenshtein(&query, &candidate) as f64 / longest as f64
+}
+
+fn best_match(query: &str, candidates: Vec<JikanSearchResult>) -> Option<JikanSearchResult> {
+    candidates
+        .into_iter()
+        .map(|candidate| {
+            let title_score = similarity(query, &candidate.title);
+            let english_score = candidate
+                .title_english
+                .as_deref()
+                .map(|english| similarity(query, english))
+                .unwrap_or(0.0);
+            (title_score.max(english_score), candidate)
+        })
+        .filter(|(score, _)| *score >= MATCH_SIMILARITY_FLOOR)
+        .max_by(|(left, _), (right, _)| left.total_cmp(right))
+        .map(|(_, candidate)| candidate)
+}
+
 pub struct JikanClient {
     http: reqwest::Client,
     last_request: Mutex<Option<Instant>>,
@@ -195,7 +255,8 @@ impl JikanClient {
         if query.is_empty() || contains_cyrillic(query) {
             return Ok(None);
         }
-        self.top_match(query).await
+        let candidates = self.search(query).await?;
+        Ok(best_match(query, candidates))
     }
 
     pub async fn search_translated(
@@ -218,20 +279,6 @@ impl JikanClient {
         self.search(&effective).await
     }
 
-    pub async fn top_match(&self, query: &str) -> AppResult<Option<JikanSearchResult>> {
-        self.throttle().await;
-        let response = self
-            .http
-            .get(format!("{BASE_URL}/anime"))
-            .query(&[("q", query), ("limit", "1"), ("sfw", "true")])
-            .send()
-            .await?
-            .error_for_status()?
-            .json::<JikanListResponse>()
-            .await?;
-        Ok(response.data.into_iter().next().map(Into::into))
-    }
-
     pub async fn get(&self, mal_id: i64) -> AppResult<JikanSearchResult> {
         self.throttle().await;
         let response = self
@@ -243,5 +290,41 @@ impl JikanClient {
             .json::<JikanItemResponse>()
             .await?;
         Ok(response.data.into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn candidate(mal_id: i64, title: &str, english: Option<&str>) -> JikanSearchResult {
+        JikanSearchResult {
+            mal_id,
+            title: title.to_string(),
+            title_english: english.map(str::to_string),
+            score: None,
+            episodes: None,
+            image_url: None,
+            year: None,
+            media_type: None,
+            genres: None,
+            synopsis: None,
+        }
+    }
+
+    #[test]
+    fn prefers_closest_title_over_jikans_first_hit() {
+        let candidates = vec![
+            candidate(1, "Gekijouban Spy x Family Code: White", Some("Spy x Family Code: White")),
+            candidate(2, "Code:Breaker", Some("Code:Breaker")),
+        ];
+        let picked = best_match("Code Breaker", candidates).expect("a match");
+        assert_eq!(picked.mal_id, 2);
+    }
+
+    #[test]
+    fn drops_unrelated_candidates() {
+        let candidates = vec![candidate(1, "Bleach", Some("Bleach"))];
+        assert!(best_match("Naruto", candidates).is_none());
     }
 }
