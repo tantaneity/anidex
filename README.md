@@ -4,6 +4,12 @@ Desktop anime tracker. Search a title, get the poster and global score pulled in
 
 Two ratings live side by side: the global one (MyAnimeList score via Jikan) and yours. The collection, plus openings, endings and the achievement log, all import straight from the Excel sheets you already keep.
 
+## Download
+
+Grab the latest installer from [Releases](https://github.com/tantaneity/anidex/releases/latest). Windows only for now. Once installed it checks for new versions on launch and updates itself, no need to come back here.
+
+The installer is not code-signed yet, so Windows SmartScreen may warn on first run. More info, run anyway.
+
 ## Stack
 
 ```
@@ -28,7 +34,7 @@ Rust toolchain and the Tauri prerequisites have to be in place. See https://taur
 
 ## Importing from Excel
 
-Open the Import tab, pick your `.xlsx`. It reads these sheets by name:
+Open Settings, pick your `.xlsx`. It reads these sheets by name:
 
 ```
 Аниме                          the collection (title, status, episodes, your rating)
@@ -37,12 +43,31 @@ Open the Import tab, pick your `.xlsx`. It reads these sheets by name:
 Достижение Jutsu               the achievement log
 ```
 
-Import is fast because it only writes rows. After that, hit "auto-link" to walk the collection and match each title against MyAnimeList for the poster and global score. That part is throttled (Jikan caps at 60 req/min), so a full collection takes a minute or two. Titles that don't match cleanly stay unlinked, and you can fix any of them by hand from the detail view.
+Import only writes rows, so it's instant. Linking to MyAnimeList (posters and global scores) then runs on its own in the background, with a progress chip in the corner. It's throttled (Jikan caps at 60 req/min), so a full collection takes a minute or two and posters pop in as they resolve. Each title is tried once. Misses stay unlinked and you fix them by hand from the card.
 
-Re-importing refreshes the sheet data and keeps any MAL links you set manually.
+Re-importing refreshes the sheet data and keeps any MAL links you set manually. If matches went wrong, Settings has a "Re-link all" to wipe and redo them.
 
 The database lives in the app data dir (`%APPDATA%/com.anidex.app/anidex.db` on Windows).
 
 ## A note on title matching
 
-The source sheets are in Russian. MyAnimeList indexes Japanese, English and romaji, so auto-matching from a Russian name is best-effort, not guaranteed. Misses are expected on the odd title. Open it, search, pick the right entry, done.
+The source sheets are in Russian. MyAnimeList indexes Japanese, English and romaji, so titles are translated to English before searching (Russian to "First Squad" otherwise, since that one carries a Russian title and swallows every Cyrillic query). Hit rate lands around 90%. The long tail (a wrong sequel, a movie instead of the series) is a manual fix from the card. You can also set the search language in Settings if auto-detect guesses wrong.
+
+## Updates
+
+Released builds sign their update artifacts and the app checks `releases/latest` on startup. When a newer version is out you get a banner, one click installs and restarts. The signing keypair is the project's own (public key lives in `tauri.conf.json`); the private key is a repo secret, never in the tree.
+
+## Releasing
+
+CI ([release.yml](.github/workflows/release.yml)) builds the Windows installer, signs it, and publishes a GitHub Release with the `latest.json` the updater reads. To cut a release: bump `version` in `src-tauri/tauri.conf.json`, then push a matching tag.
+
+```
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+One-time setup: add the repo secret `TAURI_SIGNING_PRIVATE_KEY` (contents of the generated private key). The password is empty, so no second secret needed.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
