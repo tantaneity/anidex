@@ -47,6 +47,8 @@ pub fn run() {
             commands::list_achievements,
             commands::add_achievement,
             commands::delete_achievement,
+            commands::add_track,
+            commands::delete_track,
             commands::search_jikan,
             commands::add_from_jikan,
             commands::link_anime,

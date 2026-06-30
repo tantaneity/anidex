@@ -6,6 +6,7 @@ import type { Anime, AnimeExtras, JikanSearchResult, WatchStatus } from "../type
 import { StarRating } from "./StarRating";
 import { JikanSearch } from "./JikanSearch";
 import { AchievementForm } from "./AchievementForm";
+import { TrackForm } from "./TrackForm";
 
 interface AnimeDetailProps {
   anime: Anime;
@@ -159,8 +160,24 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
 
         <div className="detail__content">
           {tab === "info" && <InfoTab anime={current} />}
-          {tab === "openings" && <TrackList rows={extras?.openings ?? []} empty="No openings" />}
-          {tab === "endings" && <TrackList rows={extras?.endings ?? []} empty="No endings" />}
+          {tab === "openings" && (
+            <TrackList
+              rows={extras?.openings ?? []}
+              empty="No openings"
+              kind="opening"
+              animeTitle={current.titleRu}
+              onChanged={refreshExtras}
+            />
+          )}
+          {tab === "endings" && (
+            <TrackList
+              rows={extras?.endings ?? []}
+              empty="No endings"
+              kind="ending"
+              animeTitle={current.titleRu}
+              onChanged={refreshExtras}
+            />
+          )}
           {tab === "achievements" && (
             <AchievementList
               rows={extras?.achievements ?? []}
@@ -223,17 +240,43 @@ interface TrackRow {
   name: string;
 }
 
-function TrackList({ rows, empty }: { rows: TrackRow[]; empty: string }) {
-  if (rows.length === 0) return <p className="hint">{empty}</p>;
+interface TrackListProps {
+  rows: TrackRow[];
+  empty: string;
+  kind: "opening" | "ending";
+  animeTitle: string;
+  onChanged: () => void;
+}
+
+function TrackList({ rows, empty, kind, animeTitle, onChanged }: TrackListProps) {
+  const handleDelete = async (id: number) => {
+    await api.deleteTrack(kind, id);
+    onChanged();
+  };
+
   return (
-    <ul className="track-list">
-      {rows.map((row) => (
-        <li key={row.id}>
-          {row.number && <span className="track-list__number">{row.number}</span>}
-          <span>{row.name}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="tracks-tab">
+      {rows.length === 0 ? (
+        <p className="hint">{empty}</p>
+      ) : (
+        <ul className="track-list">
+          {rows.map((row) => (
+            <li key={row.id}>
+              {row.number && <span className="track-list__number">{row.number}</span>}
+              <span>{row.name}</span>
+              <button
+                className="track-list__delete"
+                onClick={() => void handleDelete(row.id)}
+                title="Delete"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <TrackForm kind={kind} animeTitle={animeTitle} lockTitle onAdded={onChanged} />
+    </div>
   );
 }
 

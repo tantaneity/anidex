@@ -4,7 +4,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 
 use crate::db::Database;
-use crate::error::AppResult;
+use crate::error::{AppError, AppResult};
 use crate::import::XlsxImporter;
 use crate::jikan::{JikanClient, JikanSearchResult};
 use crate::models::{Achievement, Anime, AnimeExtras, ImportSummary, Opening, WatchStatusDef};
@@ -122,6 +122,46 @@ pub fn add_achievement(
 #[tauri::command]
 pub fn delete_achievement(database: State<Database>, id: i64) -> AppResult<()> {
     database.with_connection(|connection| AnimeRepository::delete_achievement(connection, id))
+}
+
+fn track_table(kind: &str) -> AppResult<&'static str> {
+    match kind {
+        "opening" => Ok("opening"),
+        "ending" => Ok("ending"),
+        other => Err(AppError::Invalid(format!("unknown track kind: {other}"))),
+    }
+}
+
+#[tauri::command]
+pub fn add_track(
+    database: State<Database>,
+    kind: String,
+    anime_title: String,
+    number: Option<String>,
+    name: String,
+) -> AppResult<Opening> {
+    let table = track_table(&kind)?;
+    database.with_connection(|connection| {
+        let id = AnimeRepository::add_track(
+            connection,
+            table,
+            &anime_title,
+            number.as_deref(),
+            &name,
+        )?;
+        Ok(Opening {
+            id,
+            anime_title: anime_title.trim().to_string(),
+            number,
+            name: name.trim().to_string(),
+        })
+    })
+}
+
+#[tauri::command]
+pub fn delete_track(database: State<Database>, kind: String, id: i64) -> AppResult<()> {
+    let table = track_table(&kind)?;
+    database.with_connection(|connection| AnimeRepository::delete_track(connection, table, id))
 }
 
 #[tauri::command]

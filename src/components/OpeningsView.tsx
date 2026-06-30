@@ -1,14 +1,22 @@
 import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import type { Opening } from "../types";
+import { TrackForm } from "./TrackForm";
 
 export function OpeningsView() {
   const [openings, setOpenings] = useState<Opening[]>([]);
   const [filter, setFilter] = useState("");
 
+  const reload = () => void api.listOpenings().then(setOpenings);
+
   useEffect(() => {
-    void api.listOpenings().then(setOpenings);
+    reload();
   }, []);
+
+  const remove = async (id: number) => {
+    await api.deleteTrack("opening", id);
+    reload();
+  };
 
   const grouped = useMemo(() => {
     const needle = filter.trim().toLowerCase();
@@ -30,6 +38,9 @@ export function OpeningsView() {
   return (
     <div className="page">
       <h1 className="page__title">Openings</h1>
+
+      <TrackForm kind="opening" onAdded={reload} />
+
       <input
         className="filter-input"
         type="search"
@@ -46,6 +57,13 @@ export function OpeningsView() {
                 <li key={item.id}>
                   {item.number && <span className="track-list__number">{item.number}</span>}
                   <span>{item.name}</span>
+                  <button
+                    className="track-list__delete"
+                    onClick={() => void remove(item.id)}
+                    title="Delete"
+                  >
+                    ×
+                  </button>
                 </li>
               ))}
             </ul>

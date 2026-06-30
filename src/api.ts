@@ -55,6 +55,16 @@ export const api = {
 
   deleteAchievement: (id: number) => invoke<void>("delete_achievement", { id }),
 
+  addTrack: (input: {
+    kind: "opening" | "ending";
+    animeTitle: string;
+    number: string | null;
+    name: string;
+  }) => invoke<Opening>("add_track", input),
+
+  deleteTrack: (kind: "opening" | "ending", id: number) =>
+    invoke<void>("delete_track", { kind, id }),
+
   searchJikan: (query: string, sourceLang?: string) =>
     invoke<JikanSearchResult[]>("search_jikan", { query, sourceLang }),
 

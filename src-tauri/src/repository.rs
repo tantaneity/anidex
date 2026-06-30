@@ -259,6 +259,30 @@ impl AnimeRepository {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    // ponytail: `table` is an allowlisted constant (opening/ending), never user input — safe to interpolate
+    pub fn add_track(
+        connection: &Connection,
+        table: &str,
+        anime_title: &str,
+        number: Option<&str>,
+        name: &str,
+    ) -> AppResult<i64> {
+        let sql = format!(
+            "INSERT INTO {table} (anime_title, number, name) VALUES (?1, ?2, ?3) RETURNING id"
+        );
+        connection
+            .query_row(&sql, params![anime_title.trim(), number, name.trim()], |row| {
+                row.get(0)
+            })
+            .map_err(AppError::from)
+    }
+
+    pub fn delete_track(connection: &Connection, table: &str, id: i64) -> AppResult<()> {
+        let sql = format!("DELETE FROM {table} WHERE id = ?1");
+        connection.execute(&sql, params![id])?;
+        Ok(())
+    }
+
     pub fn add_achievement(
         connection: &Connection,
         anime_title: &str,

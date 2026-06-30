@@ -1128,10 +1128,30 @@ button {
   color: var(--accent);
 }
 
-.achievements-tab {
+.achievements-tab,
+.tracks-tab {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.track-list li {
+  align-items: center;
+}
+
+.track-list__delete {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 2px;
+}
+
+.track-list__delete:hover {
+  color: var(--accent);
 }
 
 .ach-form {
