@@ -169,21 +169,19 @@ fn similarity(query: &str, candidate: &str) -> f64 {
     1.0 - levenshtein(&query, &candidate) as f64 / longest as f64
 }
 
-fn best_shikimori(query: &str, candidates: Vec<ShikimoriAnime>) -> Option<i64> {
-    candidates
-        .into_iter()
-        .map(|candidate| {
-            let russian_score = candidate
-                .russian
-                .as_deref()
-                .map(|russian| similarity(query, russian))
-                .unwrap_or(0.0);
-            let name_score = similarity(query, &candidate.name);
-            (russian_score.max(name_score), candidate.id)
-        })
-        .filter(|(score, _)| *score >= MATCH_SIMILARITY_FLOOR)
-        .max_by(|(left, _), (right, _)| left.total_cmp(right))
-        .map(|(_, id)| id)
+// Trust Shikimori's own relevance order (its #1 is reliably the right title); only gate the
+// top hit with a similarity floor so an off-base match falls through to the translation path.
+// Re-ranking by string distance backfires: a literal-word match ("Меч-разрушитель") can beat
+// the correct entry ("Код: Крушитель") that differs by one letter from the sheet wording.
+fn shikimori_pick(query: &str, candidates: Vec<ShikimoriAnime>) -> Option<i64> {
+    let first = candidates.into_iter().next()?;
+    let russian_score = first
+        .russian
+        .as_deref()
+        .map(|russian| similarity(query, russian))
+        .unwrap_or(0.0);
+    let score = russian_score.max(similarity(query, &first.name));
+    (score >= MATCH_SIMILARITY_FLOOR).then_some(first.id)
 }
 
 fn best_match(query: &str, candidates: Vec<JikanSearchResult>) -> Option<JikanSearchResult> {
@@ -293,7 +291,7 @@ impl JikanClient {
     pub async fn match_title(&self, russian_title: &str) -> AppResult<Option<JikanSearchResult>> {
         // Shikimori indexes by Russian title and shares MAL ids, so no translation is needed.
         if let Ok(candidates) = self.shikimori_search(russian_title).await {
-            if let Some(mal_id) = best_shikimori(russian_title, candidates) {
+            if let Some(mal_id) = shikimori_pick(russian_title, candidates) {
                 if let Ok(result) = self.get(mal_id).await {
                     return Ok(Some(result));
                 }
@@ -387,11 +385,22 @@ mod tests {
     }
 
     #[test]
-    fn shikimori_matches_russian_despite_wording() {
+    fn shikimori_trusts_relevance_order_not_string_distance() {
+        // Real Shikimori top-5 for "Код: Разрушитель": Code:Breaker is #1, but Hayou (#4) has
+        // the literal word "разрушитель". Picking #1 must win over the closer-by-letters #4.
         let candidates = vec![
             shikimori(11703, "Code:Breaker", "Код: Крушитель"),
-            shikimori(3869, "Kodocha", "Кодзи-Кодзи"),
+            shikimori(3869, "Sakura Momoko Gekijou: Coji-Coji", "Кодзи-Кодзи"),
+            shikimori(31769, "Kojiki: Hyuuga-hen", "Кодзики"),
+            shikimori(5930, "Hayou no Tsurugi: Shikkoku no Mashou", "Меч-разрушитель"),
+            shikimori(1465, "Hakaima Sadamitsu", "Разрушитель Садамицу"),
         ];
-        assert_eq!(best_shikimori("Код: Разрушитель", candidates), Some(11703));
+        assert_eq!(shikimori_pick("Код: Разрушитель", candidates), Some(11703));
+    }
+
+    #[test]
+    fn shikimori_rejects_off_base_top_hit() {
+        let candidates = vec![shikimori(1, "One Piece", "Ван-Пис")];
+        assert!(shikimori_pick("Код: Разрушитель", candidates).is_none());
     }
 }
