@@ -17,6 +17,10 @@ dist-ssr
 !.vscode/extensions.json
 .idea
 .claude/
+
+# Tauri updater signing keys (never commit the private key)
+*.key
+*.key.pub
 .DS_Store
 *.suo
 *.ntvs*
