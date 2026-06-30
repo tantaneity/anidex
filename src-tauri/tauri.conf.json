@@ -27,6 +27,14 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "createUpdaterArtifacts": true,
+    "publisher": "tantaneity",
+    "copyright": "Copyright © 2026 tantaneity",
+    "license": "MIT",
+    "homepage": "https://github.com/tantaneity/anidex",
+    "category": "Entertainment",
+    "shortDescription": "Desktop anime tracker",
+    "longDescription": "Track your anime with auto-fetched posters and two ratings (global and your own), import the whole collection from Excel, browse openings, endings and achievements.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -34,5 +42,13 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/tantaneity/anidex/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDVEQzAzOUNDQzg0NjFBMkYKUldRdkdrYkl6RG5BWFU4MmQ0SzBxb2JxeFNSMjNVM0UvZWxXQnA1YXg4Y3RMZmhrTjhBNnVqOEoK"
+    }
   }
 }

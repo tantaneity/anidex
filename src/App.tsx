@@ -12,6 +12,7 @@ import { StatsView } from "./components/StatsView";
 import { AddModal } from "./components/AddModal";
 import { ImportModal } from "./components/ImportModal";
 import { Settings } from "./components/Settings";
+import { UpdateBanner } from "./components/UpdateBanner";
 import { ContextMenu } from "./components/ContextMenu";
 import type { MenuItem } from "./components/ContextMenu";
 import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
@@ -112,6 +113,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <UpdateBanner />
       <Sidebar view={view} filter={filter} counts={counts} onView={setView} onFilter={handleFilter} />
 
       <main className="main">
