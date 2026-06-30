@@ -7,8 +7,8 @@ use crate::db::Database;
 use crate::error::AppResult;
 use crate::import::XlsxImporter;
 use crate::jikan::{JikanClient, JikanSearchResult};
-use crate::models::{Anime, AnimeExtras, ImportSummary, Opening};
-use crate::repository::AnimeRepository;
+use crate::models::{Achievement, Anime, AnimeExtras, ImportSummary, Opening, WatchStatusDef};
+use crate::repository::{AnimeRepository, StatusRepository};
 
 const LINK_PROGRESS_EVENT: &str = "link-progress";
 
@@ -71,6 +71,57 @@ pub fn delete_anime(database: State<Database>, id: i64) -> AppResult<()> {
 #[tauri::command]
 pub fn reset_links(database: State<Database>) -> AppResult<()> {
     database.with_connection(AnimeRepository::reset_links)
+}
+
+#[tauri::command]
+pub fn list_watch_statuses(database: State<Database>) -> AppResult<Vec<WatchStatusDef>> {
+    database.with_connection(StatusRepository::list)
+}
+
+#[tauri::command]
+pub fn save_watch_status(database: State<Database>, status: WatchStatusDef) -> AppResult<()> {
+    database.with_connection(|connection| StatusRepository::save(connection, &status))
+}
+
+#[tauri::command]
+pub fn delete_watch_status(database: State<Database>, key: String) -> AppResult<()> {
+    database.with_connection(|connection| StatusRepository::delete(connection, &key))
+}
+
+#[tauri::command]
+pub fn list_achievements(database: State<Database>) -> AppResult<Vec<Achievement>> {
+    database.with_connection(AnimeRepository::list_achievements)
+}
+
+#[tauri::command]
+pub fn add_achievement(
+    database: State<Database>,
+    anime_title: String,
+    location: Option<String>,
+    name: String,
+    description: Option<String>,
+) -> AppResult<Achievement> {
+    database.with_connection(|connection| {
+        let id = AnimeRepository::add_achievement(
+            connection,
+            &anime_title,
+            location.as_deref(),
+            &name,
+            description.as_deref(),
+        )?;
+        Ok(Achievement {
+            id,
+            anime_title: anime_title.trim().to_string(),
+            location,
+            name: name.trim().to_string(),
+            description,
+        })
+    })
+}
+
+#[tauri::command]
+pub fn delete_achievement(database: State<Database>, id: i64) -> AppResult<()> {
+    database.with_connection(|connection| AnimeRepository::delete_achievement(connection, id))
 }
 
 #[tauri::command]

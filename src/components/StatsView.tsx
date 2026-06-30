@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { WATCH_STATUSES } from "../domain";
+import { useStatuses } from "../statuses";
 import type { Anime } from "../types";
 
 interface StatsViewProps {
@@ -7,6 +7,7 @@ interface StatsViewProps {
 }
 
 export function StatsView({ anime }: StatsViewProps) {
+  const { statuses } = useStatuses();
   const stats = useMemo(() => {
     const rated = anime.filter((item) => item.myRating != null);
     const linked = anime.filter((item) => item.malId != null);
@@ -35,7 +36,7 @@ export function StatsView({ anime }: StatsViewProps) {
 
       <h3 className="stats__sub">By status</h3>
       <div className="stat-bars">
-        {WATCH_STATUSES.map((meta) => {
+        {statuses.map((meta) => {
           const count = anime.filter((item) => item.watchStatus === meta.key).length;
           const width = stats.total ? (count / stats.total) * 100 : 0;
           return (

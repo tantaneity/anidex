@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { formatRating, mediaLine, watchMeta } from "../domain";
+import { formatRating, mediaLine } from "../domain";
+import { useStatuses } from "../statuses";
 import type { Anime } from "../types";
 
 interface AnimeCardProps {
@@ -9,9 +10,10 @@ interface AnimeCardProps {
 }
 
 export const AnimeCard = memo(function AnimeCard({ anime, onClick, onContextMenu }: AnimeCardProps) {
-  const meta = watchMeta(anime.watchStatus);
+  const { metaOf } = useStatuses();
+  const meta = metaOf(anime.watchStatus);
   const showProgress =
-    anime.watchStatus === "watching" && anime.episodes && anime.watchedEpisodes != null;
+    meta.tracksEpisodes && anime.episodes && anime.watchedEpisodes != null;
   const progress = showProgress
     ? Math.min(100, ((anime.watchedEpisodes ?? 0) / (anime.episodes ?? 1)) * 100)
     : 0;

@@ -49,6 +49,16 @@ pub struct MalLink {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct WatchStatusDef {
+    pub key: String,
+    pub label: String,
+    pub color: String,
+    pub sort_order: i64,
+    pub tracks_episodes: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Opening {
     pub id: i64,
     pub anime_title: String,

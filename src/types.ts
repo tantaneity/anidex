@@ -1,4 +1,12 @@
-export type WatchStatus = "watching" | "completed" | "plan" | "dropped";
+export type WatchStatus = string;
+
+export interface WatchStatusDef {
+  key: string;
+  label: string;
+  color: string;
+  sortOrder: number;
+  tracksEpisodes: boolean;
+}
 
 export type SearchLang = "auto" | "en" | "ru" | "ja";
 

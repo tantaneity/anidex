@@ -8,6 +8,7 @@ import { Library } from "./components/Library";
 import { AnimeDetail } from "./components/AnimeDetail";
 import { TierList } from "./components/TierList";
 import { OpeningsView } from "./components/OpeningsView";
+import { AchievementsView } from "./components/AchievementsView";
 import { StatsView } from "./components/StatsView";
 import { AddModal } from "./components/AddModal";
 import { ImportModal } from "./components/ImportModal";
@@ -15,11 +16,13 @@ import { Settings } from "./components/Settings";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { ContextMenu } from "./components/ContextMenu";
 import type { MenuItem } from "./components/ContextMenu";
-import { pipelineOf, PIPELINE_STAGES, WATCH_STATUSES } from "./domain";
-import type { Anime, LinkProgress } from "./types";
+import { pipelineOf, PIPELINE_STAGES } from "./domain";
+import { useStatuses } from "./statuses";
+import type { Anime, LinkProgress, WatchStatusDef } from "./types";
 
 export default function App() {
   const { anime, loading, error, refresh, patchAnime } = useAnimeList();
+  const { statuses } = useStatuses();
   const [view, setView] = useState<NavView>("library");
   const [filter, setFilter] = useState<Filter>({ kind: "all" });
   const [selected, setSelected] = useState<Anime | null>(null);
@@ -77,7 +80,7 @@ export default function App() {
     (target: Anime): MenuItem[] => [
       { label: "Open", onClick: () => setSelected(target) },
       { label: "", onClick: () => {}, divider: true },
-      ...WATCH_STATUSES.map((meta) => ({
+      ...statuses.map((meta) => ({
         label: `${target.watchStatus === meta.key ? "● " : ""}${meta.label}`,
         onClick: () => {
           void api.setWatchStatus(target.id, meta.key);
@@ -93,10 +96,10 @@ export default function App() {
         },
       },
     ],
-    [patchAnime, refresh],
+    [patchAnime, refresh, statuses],
   );
 
-  const counts = useMemo<SidebarCounts>(() => buildCounts(anime), [anime]);
+  const counts = useMemo<SidebarCounts>(() => buildCounts(anime, statuses), [anime, statuses]);
   const filtered = useMemo(() => applyFilter(anime, filter), [anime, filter]);
   const libraryByMal = useMemo(() => {
     const map = new Map<number, Anime>();
@@ -132,6 +135,7 @@ export default function App() {
         )}
         {!loading && view === "tier" && <TierList anime={anime} onOpen={setSelected} />}
         {!loading && view === "openings" && <OpeningsView />}
+        {!loading && view === "achievements" && <AchievementsView />}
         {!loading && view === "stats" && <StatsView anime={anime} />}
         {view === "settings" && (
           <Settings onImport={() => setImporting(true)} onRelink={handleRelink} />
@@ -172,14 +176,14 @@ export default function App() {
   );
 }
 
-function buildCounts(anime: Anime[]): SidebarCounts {
-  const watch = Object.fromEntries(WATCH_STATUSES.map((meta) => [meta.key, 0])) as SidebarCounts["watch"];
+function buildCounts(anime: Anime[], statuses: WatchStatusDef[]): SidebarCounts {
+  const watch: Record<string, number> = Object.fromEntries(statuses.map((meta) => [meta.key, 0]));
   const pipeline = Object.fromEntries(
     PIPELINE_STAGES.map((meta) => [meta.key, 0]),
   ) as SidebarCounts["pipeline"];
 
   for (const item of anime) {
-    watch[item.watchStatus] += 1;
+    watch[item.watchStatus] = (watch[item.watchStatus] ?? 0) + 1;
     pipeline[pipelineOf(item)] += 1;
   }
   return { total: anime.length, watch, pipeline };

@@ -1,4 +1,4 @@
-import type { Anime, SearchLang, WatchStatus } from "./types";
+import type { Anime, SearchLang } from "./types";
 
 const CYRILLIC = /[Ѐ-ӿ]/;
 
@@ -21,23 +21,6 @@ export function sourceLangFor(setting: SearchLang, query: string): string | unde
     default:
       return CYRILLIC.test(query) ? "ru" : undefined;
   }
-}
-
-export interface WatchMeta {
-  key: WatchStatus;
-  label: string;
-  color: string;
-}
-
-export const WATCH_STATUSES: WatchMeta[] = [
-  { key: "watching", label: "Watching", color: "#e8402a" },
-  { key: "completed", label: "Completed", color: "#59b07a" },
-  { key: "plan", label: "Plan", color: "#4a90d9" },
-  { key: "dropped", label: "Dropped", color: "#8a8f99" },
-];
-
-export function watchMeta(status: WatchStatus): WatchMeta {
-  return WATCH_STATUSES.find((meta) => meta.key === status) ?? WATCH_STATUSES[1];
 }
 
 export type PipelineKey = "ongoing" | "announced" | "awaiting" | "none";

@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
-import { formatRating, mediaLine, parseGenres, WATCH_STATUSES } from "../domain";
+import { formatRating, mediaLine, parseGenres } from "../domain";
+import { useStatuses } from "../statuses";
 import type { Anime, AnimeExtras, JikanSearchResult, WatchStatus } from "../types";
 import { StarRating } from "./StarRating";
 import { JikanSearch } from "./JikanSearch";
+import { AchievementForm } from "./AchievementForm";
 
 interface AnimeDetailProps {
   anime: Anime;
@@ -14,14 +16,17 @@ interface AnimeDetailProps {
 type Tab = "info" | "openings" | "endings" | "achievements";
 
 export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
+  const { statuses, metaOf } = useStatuses();
   const [current, setCurrent] = useState<Anime>(anime);
   const [extras, setExtras] = useState<AnimeExtras | null>(null);
   const [tab, setTab] = useState<Tab>("info");
   const [relinking, setRelinking] = useState(false);
   const [busyMalId, setBusyMalId] = useState<number | null>(null);
 
+  const refreshExtras = () => void api.getExtras(anime.titleRu).then(setExtras);
+
   useEffect(() => {
-    void api.getExtras(anime.titleRu).then(setExtras);
+    refreshExtras();
   }, [anime.titleRu]);
 
   const patch = (next: Partial<Anime>) => setCurrent((value) => ({ ...value, ...next }));
@@ -106,7 +111,7 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
             </div>
 
             <div className="segment">
-              {WATCH_STATUSES.map((meta) => (
+              {statuses.map((meta) => (
                 <button
                   key={meta.key}
                   className={current.watchStatus === meta.key ? "segment__btn segment__btn--active" : "segment__btn"}
@@ -118,7 +123,7 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
               ))}
             </div>
 
-            {current.watchStatus === "watching" && (
+            {metaOf(current.watchStatus).tracksEpisodes && (
               <label className="watched">
                 <span>Watched episodes</span>
                 <input
@@ -156,7 +161,13 @@ export function AnimeDetail({ anime, onClose, onChanged }: AnimeDetailProps) {
           {tab === "info" && <InfoTab anime={current} />}
           {tab === "openings" && <TrackList rows={extras?.openings ?? []} empty="No openings" />}
           {tab === "endings" && <TrackList rows={extras?.endings ?? []} empty="No endings" />}
-          {tab === "achievements" && <AchievementList rows={extras?.achievements ?? []} />}
+          {tab === "achievements" && (
+            <AchievementList
+              rows={extras?.achievements ?? []}
+              animeTitle={current.titleRu}
+              onChanged={refreshExtras}
+            />
+          )}
         </div>
       </div>
     </div>
@@ -233,19 +244,43 @@ interface AchievementItem {
   description: string | null;
 }
 
-function AchievementList({ rows }: { rows: AchievementItem[] }) {
-  if (rows.length === 0) return <p className="hint">No achievements</p>;
+interface AchievementListProps {
+  rows: AchievementItem[];
+  animeTitle: string;
+  onChanged: () => void;
+}
+
+function AchievementList({ rows, animeTitle, onChanged }: AchievementListProps) {
+  const handleDelete = async (id: number) => {
+    await api.deleteAchievement(id);
+    onChanged();
+  };
+
   return (
-    <ul className="achievement-list">
-      {rows.map((row) => (
-        <li key={row.id}>
-          <div className="achievement-list__head">
-            <strong>{row.name}</strong>
-            {row.location && <span className="achievement-list__where">{row.location}</span>}
-          </div>
-          {row.description && <p>{row.description}</p>}
-        </li>
-      ))}
-    </ul>
+    <div className="achievements-tab">
+      {rows.length === 0 ? (
+        <p className="hint">No achievements</p>
+      ) : (
+        <ul className="achievement-list">
+          {rows.map((row) => (
+            <li key={row.id}>
+              <div className="achievement-list__head">
+                <strong>{row.name}</strong>
+                {row.location && <span className="achievement-list__where">{row.location}</span>}
+                <button
+                  className="achievement-list__delete"
+                  onClick={() => void handleDelete(row.id)}
+                  title="Delete"
+                >
+                  ×
+                </button>
+              </div>
+              {row.description && <p>{row.description}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <AchievementForm animeTitle={animeTitle} lockTitle onAdded={onChanged} />
+    </div>
   );
 }

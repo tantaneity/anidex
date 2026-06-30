@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  Achievement,
   Anime,
   AnimeExtras,
   ImportSummary,
@@ -9,6 +10,7 @@ import type {
   LinkProgress,
   Opening,
   WatchStatus,
+  WatchStatusDef,
 } from "./types";
 
 const LINK_PROGRESS_EVENT = "link-progress";
@@ -34,6 +36,24 @@ export const api = {
   deleteAnime: (id: number) => invoke<void>("delete_anime", { id }),
 
   resetLinks: () => invoke<void>("reset_links"),
+
+  listWatchStatuses: () => invoke<WatchStatusDef[]>("list_watch_statuses"),
+
+  saveWatchStatus: (status: WatchStatusDef) =>
+    invoke<void>("save_watch_status", { status }),
+
+  deleteWatchStatus: (key: string) => invoke<void>("delete_watch_status", { key }),
+
+  listAchievements: () => invoke<Achievement[]>("list_achievements"),
+
+  addAchievement: (input: {
+    animeTitle: string;
+    location: string | null;
+    name: string;
+    description: string | null;
+  }) => invoke<Achievement>("add_achievement", input),
+
+  deleteAchievement: (id: number) => invoke<void>("delete_achievement", { id }),
 
   searchJikan: (query: string, sourceLang?: string) =>
     invoke<JikanSearchResult[]>("search_jikan", { query, sourceLang }),

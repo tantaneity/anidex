@@ -1,4 +1,5 @@
-import { formatRating, mediaLine, watchMeta } from "../domain";
+import { formatRating, mediaLine } from "../domain";
+import { useStatuses } from "../statuses";
 import type { Anime } from "../types";
 
 interface HeroProps {
@@ -7,7 +8,8 @@ interface HeroProps {
 }
 
 export function Hero({ anime, onOpen }: HeroProps) {
-  const meta = watchMeta(anime.watchStatus);
+  const { metaOf } = useStatuses();
+  const meta = metaOf(anime.watchStatus);
   const watched = anime.watchedEpisodes ?? 0;
   const total = anime.episodes ?? 0;
   const progress = total > 0 ? Math.min(100, (watched / total) * 100) : 0;

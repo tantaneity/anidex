@@ -16,6 +16,9 @@ pub enum AppError {
 
     #[error("not found: {0}")]
     NotFound(String),
+
+    #[error("invalid request: {0}")]
+    Invalid(String),
 }
 
 impl Serialize for AppError {

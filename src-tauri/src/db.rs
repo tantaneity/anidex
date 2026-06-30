@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use rusqlite::Connection;
+use rusqlite::{params, Connection};
 
 use crate::error::AppResult;
 
@@ -49,6 +49,14 @@ CREATE TABLE IF NOT EXISTS achievement (
     description TEXT
 );
 
+CREATE TABLE IF NOT EXISTS watch_status (
+    key             TEXT PRIMARY KEY,
+    label           TEXT NOT NULL,
+    color           TEXT NOT NULL,
+    sort_order      INTEGER NOT NULL,
+    tracks_episodes INTEGER NOT NULL DEFAULT 0
+);
+
 CREATE INDEX IF NOT EXISTS idx_opening_title ON opening(anime_title);
 CREATE INDEX IF NOT EXISTS idx_ending_title ON ending(anime_title);
 CREATE INDEX IF NOT EXISTS idx_achievement_title ON achievement(anime_title);
@@ -79,6 +87,28 @@ fn is_duplicate_column(error: &rusqlite::Error) -> bool {
     error.to_string().contains("duplicate column name")
 }
 
+const BUILTIN_STATUSES: [(&str, &str, &str, i64, i64); 4] = [
+    ("watching", "Watching", "#e8402a", 0, 1),
+    ("completed", "Completed", "#59b07a", 1, 0),
+    ("plan", "Plan", "#4a90d9", 2, 0),
+    ("dropped", "Dropped", "#8a8f99", 3, 0),
+];
+
+fn seed_statuses(connection: &Connection) -> AppResult<()> {
+    let existing: i64 = connection.query_row("SELECT COUNT(*) FROM watch_status", [], |row| row.get(0))?;
+    if existing > 0 {
+        return Ok(());
+    }
+    for (key, label, color, sort_order, tracks_episodes) in BUILTIN_STATUSES {
+        connection.execute(
+            "INSERT INTO watch_status (key, label, color, sort_order, tracks_episodes)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![key, label, color, sort_order, tracks_episodes],
+        )?;
+    }
+    Ok(())
+}
+
 pub struct Database {
     connection: Mutex<Connection>,
 }
@@ -88,6 +118,7 @@ impl Database {
         let connection = Connection::open(path)?;
         connection.execute_batch(SCHEMA)?;
         migrate(&connection)?;
+        seed_statuses(&connection)?;
         Ok(Self {
             connection: Mutex::new(connection),
         })

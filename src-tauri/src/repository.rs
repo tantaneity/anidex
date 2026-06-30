@@ -1,7 +1,9 @@
 use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::error::{AppError, AppResult};
-use crate::models::{Achievement, Anime, AnimeExtras, Ending, MalLink, NewAnime, Opening};
+use crate::models::{
+    Achievement, Anime, AnimeExtras, Ending, MalLink, NewAnime, Opening, WatchStatusDef,
+};
 
 const ANIME_COLUMNS: &str =
     "id, title_ru, status, episodes, seasons_text, extra_content, my_rating, \
@@ -240,6 +242,103 @@ impl AnimeRepository {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    pub fn list_achievements(connection: &Connection) -> AppResult<Vec<Achievement>> {
+        let mut statement = connection.prepare(
+            "SELECT id, anime_title, location, name, description FROM achievement
+             ORDER BY anime_title COLLATE NOCASE, id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(Achievement {
+                id: row.get(0)?,
+                anime_title: row.get(1)?,
+                location: row.get(2)?,
+                name: row.get(3)?,
+                description: row.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn add_achievement(
+        connection: &Connection,
+        anime_title: &str,
+        location: Option<&str>,
+        name: &str,
+        description: Option<&str>,
+    ) -> AppResult<i64> {
+        connection.query_row(
+            "INSERT INTO achievement (anime_title, location, name, description)
+             VALUES (?1, ?2, ?3, ?4) RETURNING id",
+            params![anime_title.trim(), location, name.trim(), description],
+            |row| row.get(0),
+        )
+        .map_err(AppError::from)
+    }
+
+    pub fn delete_achievement(connection: &Connection, id: i64) -> AppResult<()> {
+        connection.execute("DELETE FROM achievement WHERE id = ?1", params![id])?;
+        Ok(())
+    }
+}
+
+pub struct StatusRepository;
+
+impl StatusRepository {
+    pub fn list(connection: &Connection) -> AppResult<Vec<WatchStatusDef>> {
+        let mut statement = connection.prepare(
+            "SELECT key, label, color, sort_order, tracks_episodes FROM watch_status
+             ORDER BY sort_order, key",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok(WatchStatusDef {
+                key: row.get(0)?,
+                label: row.get(1)?,
+                color: row.get(2)?,
+                sort_order: row.get(3)?,
+                tracks_episodes: row.get::<_, i64>(4)? != 0,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn save(connection: &Connection, status: &WatchStatusDef) -> AppResult<()> {
+        connection.execute(
+            "INSERT INTO watch_status (key, label, color, sort_order, tracks_episodes)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(key) DO UPDATE SET
+                label = excluded.label,
+                color = excluded.color,
+                sort_order = excluded.sort_order,
+                tracks_episodes = excluded.tracks_episodes",
+            params![
+                status.key,
+                status.label.trim(),
+                status.color,
+                status.sort_order,
+                status.tracks_episodes as i64,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn delete(connection: &Connection, key: &str) -> AppResult<()> {
+        let remaining: i64 =
+            connection.query_row("SELECT COUNT(*) FROM watch_status", [], |row| row.get(0))?;
+        if remaining <= 1 {
+            return Err(AppError::Invalid("cannot delete the last status".into()));
+        }
+        let fallback: String = connection.query_row(
+            "SELECT key FROM watch_status WHERE key != ?1 ORDER BY sort_order, key LIMIT 1",
+            params![key],
+            |row| row.get(0),
+        )?;
+        connection.execute(
+            "UPDATE anime SET watch_status = ?2 WHERE watch_status = ?1",
+            params![key, fallback],
+        )?;
+        connection.execute("DELETE FROM watch_status WHERE key = ?1", params![key])?;
+        Ok(())
+    }
 }
 
 pub struct ImportRepository;

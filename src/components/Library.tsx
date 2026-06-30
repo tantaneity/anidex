@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { parseGenres, topGenres } from "../domain";
+import { useStatuses } from "../statuses";
 import type { Anime } from "../types";
 import { AnimeCard } from "./AnimeCard";
 import { Hero } from "./Hero";
@@ -35,13 +36,18 @@ export function Library({
   onManual,
   onContextMenu,
 }: LibraryProps) {
+  const { statuses } = useStatuses();
   const [query, setQuery] = useState("");
   const [genre, setGenre] = useState(ALL_GENRES);
   const [sort, setSort] = useState<SortKey>("rating");
 
   const genres = useMemo(() => [ALL_GENRES, ...topGenres(anime, MAX_GENRE_CHIPS)], [anime]);
 
-  const featured = useMemo(() => pickFeatured(anime), [anime]);
+  const trackingKeys = useMemo(
+    () => new Set(statuses.filter((status) => status.tracksEpisodes).map((status) => status.key)),
+    [statuses],
+  );
+  const featured = useMemo(() => pickFeatured(anime, trackingKeys), [anime, trackingKeys]);
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -113,9 +119,9 @@ export function Library({
   );
 }
 
-function pickFeatured(collection: Anime[]): Anime | null {
+function pickFeatured(collection: Anime[], trackingKeys: Set<string>): Anime | null {
   if (collection.length === 0) return null;
-  const watching = collection.filter((item) => item.watchStatus === "watching");
+  const watching = collection.filter((item) => trackingKeys.has(item.watchStatus));
   const pool = watching.length > 0 ? watching : collection;
   return pool.reduce((best, item) =>
     (item.globalRating ?? 0) > (best.globalRating ?? 0) ? item : best,

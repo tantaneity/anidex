@@ -2,11 +2,14 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App";
 import { SettingsProvider } from "./settings";
+import { StatusesProvider } from "./statuses";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
     <SettingsProvider>
-      <App />
+      <StatusesProvider>
+        <App />
+      </StatusesProvider>
     </SettingsProvider>
   </React.StrictMode>,
 );

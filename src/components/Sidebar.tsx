@@ -1,8 +1,9 @@
-import { PIPELINE_STAGES, WATCH_STATUSES } from "../domain";
-import type { PipelineKey, WatchMeta } from "../domain";
+import { PIPELINE_STAGES } from "../domain";
+import type { PipelineKey } from "../domain";
+import { useStatuses } from "../statuses";
 import type { WatchStatus } from "../types";
 
-export type NavView = "library" | "tier" | "openings" | "stats" | "settings";
+export type NavView = "library" | "tier" | "openings" | "achievements" | "stats" | "settings";
 
 export type Filter =
   | { kind: "all" }
@@ -27,11 +28,13 @@ const NAV: { view: NavView; label: string; glyph: string }[] = [
   { view: "library", label: "Library", glyph: "▢" },
   { view: "tier", label: "Tier list", glyph: "▤" },
   { view: "openings", label: "Openings", glyph: "◍" },
+  { view: "achievements", label: "Achievements", glyph: "✦" },
   { view: "stats", label: "Stats", glyph: "▦" },
   { view: "settings", label: "Settings", glyph: "⚙" },
 ];
 
 export function Sidebar({ view, filter, counts, onView, onFilter }: SidebarProps) {
+  const { statuses } = useStatuses();
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -61,13 +64,13 @@ export function Sidebar({ view, filter, counts, onView, onFilter }: SidebarProps
           count={counts.total}
           onClick={() => onFilter({ kind: "all" })}
         />
-        {WATCH_STATUSES.map((meta: WatchMeta) => (
+        {statuses.map((meta) => (
           <FilterRow
             key={meta.key}
             active={view === "library" && filter.kind === "watch" && filter.value === meta.key}
             dot={meta.color}
             label={meta.label}
-            count={counts.watch[meta.key]}
+            count={counts.watch[meta.key] ?? 0}
             onClick={() => onFilter({ kind: "watch", value: meta.key })}
           />
         ))}
