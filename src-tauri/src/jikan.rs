@@ -8,6 +8,8 @@ use crate::error::AppResult;
 use crate::models::MalLink;
 
 const BASE_URL: &str = "https://api.jikan.moe/v4";
+const SHIKIMORI_URL: &str = "https://shikimori.io/api";
+const SHIKIMORI_USER_AGENT: &str = "anidex/0.1 (github.com/tantaneity/anidex)";
 const TRANSLATE_URL: &str = "https://translate.googleapis.com/translate_a/single";
 const MIN_REQUEST_INTERVAL: Duration = Duration::from_millis(1100);
 const DEFAULT_SEARCH_LIMIT: u8 = 10;
@@ -72,6 +74,13 @@ struct JikanAnimeNode {
 #[derive(Debug, Deserialize)]
 struct JikanGenre {
     name: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct ShikimoriAnime {
+    id: i64,
+    name: String,
+    russian: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -158,6 +167,23 @@ fn similarity(query: &str, candidate: &str) -> f64 {
         return 0.0;
     }
     1.0 - levenshtein(&query, &candidate) as f64 / longest as f64
+}
+
+fn best_shikimori(query: &str, candidates: Vec<ShikimoriAnime>) -> Option<i64> {
+    candidates
+        .into_iter()
+        .map(|candidate| {
+            let russian_score = candidate
+                .russian
+                .as_deref()
+                .map(|russian| similarity(query, russian))
+                .unwrap_or(0.0);
+            let name_score = similarity(query, &candidate.name);
+            (russian_score.max(name_score), candidate.id)
+        })
+        .filter(|(score, _)| *score >= MATCH_SIMILARITY_FLOOR)
+        .max_by(|(left, _), (right, _)| left.total_cmp(right))
+        .map(|(_, id)| id)
 }
 
 fn best_match(query: &str, candidates: Vec<JikanSearchResult>) -> Option<JikanSearchResult> {
@@ -249,7 +275,31 @@ impl JikanClient {
         Ok(translated)
     }
 
+    async fn shikimori_search(&self, query: &str) -> AppResult<Vec<ShikimoriAnime>> {
+        self.throttle().await;
+        let response = self
+            .http
+            .get(format!("{SHIKIMORI_URL}/animes"))
+            .header(reqwest::header::USER_AGENT, SHIKIMORI_USER_AGENT)
+            .query(&[("search", query), ("limit", "5")])
+            .send()
+            .await?
+            .error_for_status()?
+            .json::<Vec<ShikimoriAnime>>()
+            .await?;
+        Ok(response)
+    }
+
     pub async fn match_title(&self, russian_title: &str) -> AppResult<Option<JikanSearchResult>> {
+        // Shikimori indexes by Russian title and shares MAL ids, so no translation is needed.
+        if let Ok(candidates) = self.shikimori_search(russian_title).await {
+            if let Some(mal_id) = best_shikimori(russian_title, candidates) {
+                if let Ok(result) = self.get(mal_id).await {
+                    return Ok(Some(result));
+                }
+            }
+        }
+
         let english = self.translate(russian_title, "ru").await?;
         let query = english.trim();
         if query.is_empty() || contains_cyrillic(query) {
@@ -326,5 +376,22 @@ mod tests {
     fn drops_unrelated_candidates() {
         let candidates = vec![candidate(1, "Bleach", Some("Bleach"))];
         assert!(best_match("Naruto", candidates).is_none());
+    }
+
+    fn shikimori(id: i64, name: &str, russian: &str) -> ShikimoriAnime {
+        ShikimoriAnime {
+            id,
+            name: name.to_string(),
+            russian: Some(russian.to_string()),
+        }
+    }
+
+    #[test]
+    fn shikimori_matches_russian_despite_wording() {
+        let candidates = vec![
+            shikimori(11703, "Code:Breaker", "Код: Крушитель"),
+            shikimori(3869, "Kodocha", "Кодзи-Кодзи"),
+        ];
+        assert_eq!(best_shikimori("Код: Разрушитель", candidates), Some(11703));
     }
 }
